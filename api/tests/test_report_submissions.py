@@ -488,6 +488,7 @@ def test_the_agencys_copy_and_one_for_others(
 
 
 @pytest.mark.db
+@pytest.mark.usefixtures("empty_stores")
 def test_no_copy_for_others_until_the_figure_is_reviewed(
     api: TestClient, supervisor: dict[str, str], db_session: Session
 ) -> None:
