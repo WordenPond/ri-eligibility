@@ -364,9 +364,13 @@ describe('the work waiting', () => {
       reason: 'agency_error',
       demo: false,
     };
+    let reads = 0;
     const { posts } = stubApi({
       permissions: WORKER,
-      get: { '/v1/tasks': () => respond(200, TASKS) },
+      // Once restored, the month is no longer owed: the list is read again and shows that.
+      get: {
+        '/v1/tasks': () => respond(200, reads++ === 0 ? TASKS : { ...TASKS, restorations: [] }),
+      },
       post: () => respond(201, restored),
     });
     const { container } = renderApp('/tasks');
@@ -379,6 +383,7 @@ describe('the work waiting', () => {
 
     await userEvent.click(within(row).getByRole('button', { name: 'Restore February 2027' }));
     expect(await screen.findByRole('status')).toHaveTextContent('February 2027: $306 restored.');
+    await screen.findByRole('heading', { level: 2, name: 'Months to restore (0)' });
     expect(posts()).toEqual([
       expect.objectContaining({
         url: `/api/v1/snap/applications/${uuid(1501)}/restoration`,

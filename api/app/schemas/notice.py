@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.notices import DeliveryMethod, NoticeDelivery
 from app.notices import Language
@@ -105,6 +105,8 @@ class NoticeOut(BaseModel):
 class RecordDeliveryIn(BaseModel):
     """Record that a household was given a notice (#130). ``given_on`` defaults to today in
     Rhode Island."""
+
+    model_config = ConfigDict(extra="forbid")
 
     language: Language
     method: DeliveryMethod

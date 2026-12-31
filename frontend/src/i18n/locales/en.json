@@ -328,7 +328,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "state": "Enter the two letters of the state, such as RI.",
       "zip": "Enter the five digits of the ZIP code.",
       "samePerson": "Choose two different people.",
@@ -341,6 +341,7 @@
       "notAsked": "No program chosen here asks about this person. Choose one for them, say that they are married to and live with someone who applies, or remove them from the application.",
       "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply.",
       "afterApplication": "Enter a date on or before the date of application. A representative named later is recorded on the person's page.",
+      "bornAfterApplication": "Enter a birth date on or before the date of application.",
       "noPower": "Choose at least one thing they may do.",
       "affirmNeeded": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
       "approvalNeeded": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
@@ -477,7 +478,8 @@
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
       "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
-      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away.",
+      "masked": "It was not saved: a Social Security number that shows only its last digits was changed in part. Keep it as it was, or type the whole number. What you typed is still here."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -968,7 +970,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "count": "Enter a whole number from 0 to 200.",
       "share": "Enter a percentage above 0 and up to 100, such as 50.",
       "state": "Enter two letters, such as RI.",
@@ -1212,7 +1214,14 @@
       "refused": "Nothing was decided. The system did not accept this request.",
       "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately.",
       "reconsideration_over": "Nothing was decided. The renewal form could be sent only within 90 days after the coverage ended, and nothing shows it came by then. A new application is needed. If it did come in time, give the day it was received.",
-      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today."
+      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today.",
+      "before_new_period": "Nothing was decided. This application renews a certification period that has not ended yet: decide the month after it ends, or a later one.",
+      "same_as_before": "Nothing was decided. An earlier decision already made this same change, and its notice is the one to give.",
+      "parameters_missing": "Nothing was decided. One of the figures this decision needs is not on record for that month.",
+      "income_not_taken": "Nothing was decided. Some income on record can't be counted by this program's rules here yet, so a worker has to decide it.",
+      "resource_not_taken": "Nothing was decided. Something on record is owned together with someone who is not on this application.",
+      "before_application": "Nothing was restored. The application covers only its own month and the months after it.",
+      "not_a_month": "Nothing was done. Give a month by its first day."
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
@@ -1267,7 +1276,8 @@
         "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
         "before_query": "The date resolved cannot be before the match was found.",
         "in_future": "Say when it was resolved, not when it will be.",
-        "error": "The resolution could not be recorded."
+        "error": "The resolution could not be recorded.",
+        "choose": "Choose whether it is the same person first."
       }
     },
     "notice": {
@@ -1418,7 +1428,12 @@
       "already_decided": "The hearing is over, so there is no day to tell.",
       "hearing_not_decided": "There is no notice yet, because the hearing is not decided.",
       "decision_not_written": "There is no notice yet: the hearing officer has not written the decision.",
-      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it."
+      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it.",
+      "not_certified": "There is no notice: the household is not certified today, so no period is ending.",
+      "given_with_approval": "There is no separate notice: a household certified for one or two months was told when its period ends in its approval.",
+      "not_migrant": "There is no reminder letter: only a household certified as migrant or seasonal farmworkers gets one.",
+      "no_missed_interview": "There is no notice: no interview was missed since the last one held, or none is needed.",
+      "uses_federal_tax_information": "There is no printed notice: this decision used federal tax information, which a notice may not repeat."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -1436,6 +1451,8 @@
         "by_mail": "By mail"
       },
       "record": "Record as given",
+      "onLabel": "Day it was given",
+      "recorded": "Recorded as given on {{date}}.",
       "problem": {
         "signedOut": "Your session has ended. Sign in and try again.",
         "forbidden": "You do not have permission to record this.",
@@ -1446,7 +1463,8 @@
         "error": "It could not be recorded. Please try again.",
         "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i)).",
         "beforeMissed": "This notice is given on or after the day of the interview the household missed (7 CFR 273.2(e)(3)).",
-        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e))."
+        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e)).",
+        "givenOn": "Give the day the notice was handed over or mailed: today or earlier."
       }
     },
     "expiration": {
@@ -4225,6 +4243,93 @@
         "notFound": "This person, or the death, is no longer on record. Reload the page.",
         "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
     }
   },
   "tasks": {
@@ -4293,7 +4398,8 @@
       "reasons": {
         "no_difference": "the household got what it was owed",
         "outside_lookback": "too long ago to restore",
-        "other": "see the restoration record"
+        "other": "see the restoration record",
+        "household_fault": "the household did not report what changed in time"
       }
     },
     "reminders": {
@@ -4962,6 +5068,11 @@
     "older": "Older",
     "another": "Look up another person",
     "fromPerson": "See who used this record"
+  },
+  "confirm": {
+    "question": "This is recorded for good and can't be undone. Go ahead?",
+    "yes": "Yes: {{action}}",
+    "no": "No, go back"
   },
   "plans": {
     "title": "Managed care plans",

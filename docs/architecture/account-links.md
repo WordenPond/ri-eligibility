@@ -34,6 +34,14 @@ Row-level security decides, with the scope `own` (applicants and representatives
 
 A record merged into the linked one, or the one it was merged into, counts as the same person.
 
+**A merge ends every link of both records** (decisions of 2026-12-28), as themself or as a
+representative, claimed or still waiting, at once (`PersonService.merge`; recorded as an update of
+each link, `ended_at` and `ended_by` only). Applicants aren't identity-proofed here, so whoever
+filed one of the records, perhaps with someone else's name and an unused number, would otherwise
+reach the other record's whole case; and a representative designated for one person would reach
+another's. Whoever is that person, or acts for them, asks a worker for a new code. Undoing the
+merge doesn't bring an ended link back.
+
 ## Codes
 
 - **The code itself.** Twelve letters and digits that can't be misread (no I, L, O, U, 0 or 1),

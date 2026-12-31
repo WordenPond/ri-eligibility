@@ -37,6 +37,20 @@ in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-i
 - Every report says that it is no filing, that small numbers must not leave the agency, when it was
   counted, and what DEMO MODE left out.
 
+## On screen
+
+`/reports` lists the five and `/reports/{name}` shows one (`frontend/src/pages/ReportsPage.tsx`), behind
+`report:run`; only those who hold it see the link in the menu.
+- The period is in the address: days for `caseload` and `compliance` (the last 30 unless chosen), a
+  quarter for `fns-366b` and a month for the other two. Only months and quarters that are over are
+  offered, the latest first shown. Each view counts again, as of now; `as_of` can be chosen only through the API.
+- What can't be measured says "Not measured", never zero, with the reason.
+- `caseload` and `compliance` are ours, so their words are in English and Spanish (`reports` in the
+  locale files). The lines of a federal form and their notes are shown as the API gives them, in
+  English and marked so.
+- Every report says that it is no filing, that small numbers must not leave the agency, when it was
+  counted, and what DEMO MODE left out.
+
 ## Which decisions count
 
 `Records` in `app/reports/records.py` is the one place that says so. Every report starts from it.
