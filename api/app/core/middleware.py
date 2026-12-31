@@ -58,10 +58,18 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         log.info(
             "http_request",
             method=request.method,
-            path=request.url.path,
+            path=_route_of(request),
             status_code=response.status_code,
         )
         return response
+
+
+def _route_of(request: Request) -> str:
+    """The matched route's template, never the concrete path: a path can carry a capability, such
+    as the random key of an application draft, which anyone who reads the log could then use."""
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    return template if isinstance(template, str) else "unmatched"
 
 
 def _client_ip(request: Request) -> str | None:

@@ -128,6 +128,8 @@ describe('what was asked for', () => {
     const { posts } = open({ requests: [WAITING] });
     await screen.findByLabelText('What was asked for');
     await press('Recorded in error: Proof of resources');
+    expect(posts()).toHaveLength(0);
+    await press('Yes: Recorded in error: Proof of resources');
     await screen.findByText(/^Nothing recorded\./);
     expect(posts()[0]?.url).toBe(`/api${REQUESTS}/r1/retraction`);
   });
@@ -137,6 +139,7 @@ describe('what was asked for', () => {
     open({ requests: [WAITING], post: () => respond(422, refused) });
     await screen.findByLabelText('What was asked for');
     await press('Recorded in error: Proof of resources');
+    await press('Yes: Recorded in error: Proof of resources');
     expect(await screen.findByRole('alert')).toHaveTextContent('It cannot have come before');
   });
 

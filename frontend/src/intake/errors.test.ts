@@ -36,6 +36,16 @@ describe('validation', () => {
     expect(codes('0199-01-01')).toEqual([['application_date', 'year']]);
   });
 
+  it('refuses someone born after the date of application, as the API does', () => {
+    const draft = twoPeople();
+    const [first, second] = draft.people as [Rows['people'], Rows['people']];
+    const born = { ...draft, application_date: '2026-11-04' };
+    born.people = [{ ...first, birth_date: '2026-11-05' }, second];
+    expect(summary(validateStep(born, 'people', AGES))).toEqual([
+      ['people-p1-birth_date', 'bornAfterApplication'],
+    ]);
+  });
+
   it('checks the kind of relationship before the people in it', () => {
     expect(
       summary(validateStep(relate({ kind: '', a: '', b: '' }), 'relationships', AGES)),
@@ -66,6 +76,19 @@ describe('validation', () => {
       label: 'intake.roles.parent.b',
       row: { section: 'relationships', number: 3 },
     });
+  });
+
+  it('takes parental control beside another relationship of the same two people, as the API does', () => {
+    const errors = validateStep(
+      relate(
+        { kind: 'sibling', a: 'p1', b: 'p2' },
+        { kind: 'parental_control', a: 'p1', b: 'p2' },
+        { kind: 'parental_control', a: 'p2', b: 'p1' },
+      ),
+      'relationships',
+      AGES,
+    );
+    expect(summary(errors)).toEqual([['relationships-r3-b', 'duplicatePair']]);
   });
 
   it('needs an answer, a group for each person, and more than one group', () => {
@@ -118,11 +141,12 @@ describe('validation', () => {
         },
         AGES,
       );
-    for (const wrong of ['', '169', '-1', '20,5', 'many']) {
+    // Hourly pay for no hours is no income, and the MAGI part refuses it.
+    for (const wrong of ['', '0', '169', '-1', '20,5', 'many']) {
       expect(summary(check('hourly', wrong))).toEqual([['income-r1-hours_per_week', 'hours']]);
       expect(check('weekly', wrong)).toEqual([]);
     }
-    for (const right of ['0', '22.5', ' 168 ']) expect(check('hourly', right)).toEqual([]);
+    for (const right of ['0.5', '22.5', ' 168 ']) expect(check('hourly', right)).toEqual([]);
     expect(check('hourly', '20', '')[0]?.label).toBe('intake.fields.income.hourly_rate');
     expect(check('weekly', '', '')[0]?.label).toBe('intake.fields.income.amount');
   });

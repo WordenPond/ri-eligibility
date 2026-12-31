@@ -35,7 +35,10 @@ from app.notices.snap import RHODE_ISLAND
 from app.params import ParameterValue
 from app.reports.caseload import caseload
 from app.reports.compliance import compliance
-from app.reports.eligibility_processing import eligibility_processing
+from app.reports.eligibility_processing import (
+    eligibility_processing,
+    eligibility_processing_update,
+)
 from app.reports.fns_366b import TITLES as FNS_TITLES
 from app.reports.fns_366b import fns_366b, quarter
 from app.reports.performance_indicators import TITLES as PI_TITLES
@@ -503,6 +506,8 @@ def _nothing_counted(office: Office, period: tuple[date, date]) -> None:
         )
     assert not any(values(office.fns(period)).values())
     assert not any(values(office.ep(period)).values())
+    updated = eligibility_processing_update(office.session, *period, LATER)
+    assert not any(values(updated).values())
     for measure in compliance(office.session, *period, LATER).measures:
         if measure.measure not in APPLICATIONS:  # filed all the same, so still to be decided
             assert (measure.due, measure.not_done, measure.blank) == (0, 0, None), measure
@@ -1131,6 +1136,7 @@ READS = (
     "/v1/reports/performance-indicators?year=2026&month=1",
     "/v1/reports/compliance",
     "/v1/reports/eligibility-processing?year=2026&month=1",
+    "/v1/reports/eligibility-processing-update?year=2026&month=1",
 )
 
 
@@ -1170,6 +1176,7 @@ def test_a_read_is_recorded_for_reporting_with_nobody_in_it(
         ["performance_indicators"],
         ["compliance"],
         ["eligibility_processing"],
+        ["eligibility_processing_update"],
     ]
     for event in events:
         assert (event.actor_id, event.purpose) == ("supervisor-0001", Purpose.REPORTING)

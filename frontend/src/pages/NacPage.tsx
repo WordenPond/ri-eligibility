@@ -26,7 +26,7 @@ import {
   type NacNotice,
   type NacResolution,
 } from '../lib/nac';
-import { longDate } from '../lib/format';
+import { longDate, monthOf } from '../lib/format';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
 /** 401, 403 and 503 mean the same thing everywhere a NAC request can fail. */
@@ -187,7 +187,10 @@ function ResolveMatch({
   const [problem, setProblem] = useState<string | null>(null);
 
   async function submit() {
-    if (!resolution) return;
+    if (!resolution) {
+      setProblem('choose');
+      return;
+    }
     setSending(true);
     setProblem(null);
     try {
@@ -273,7 +276,7 @@ function Match({
       )}
       <p>
         {t('nac.match.months', {
-          months: match.months.map((m) => longDate(m, language)).join(', '),
+          months: match.months.map((m) => monthOf(m, language)).join(', '),
         })}
       </p>
       <p>{t('nac.match.initiated', { date: longDate(match.initiated_on, language) })}</p>

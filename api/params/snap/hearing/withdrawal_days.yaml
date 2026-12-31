@@ -1,0 +1,18 @@
+description: >-
+  When a SNAP household withdraws its request for a hearing by word of mouth: within how many days
+  the agency sends the letter that confirms it, and how many days from receiving that letter the
+  household has to ask for the hearing back. No SNAP rule says when a mailed letter counts as
+  received. The 5 days that Medicaid and the hearing office count for one (42 CFR 431.231(c)(2);
+  210-RICR-10-05-2 section 2.2.1(A)(9)) are borrowed, in the household's favor, only to know until
+  when its benefits go on.
+unit: days
+values:
+  - effective: 2022-01-04
+    value: {confirm: 10, reinstate: 10, after_mailing: 5}
+    citation:
+      source: >-
+        7 CFR 273.15(j)(2), (k)(2)(v); 210-RICR-10-05-2 section 2.3.8(B)(4)(b) (periodic refile
+        effective 01/04/2022)
+      url: https://www.ecfr.gov/current/title-7/section-273.15
+    provenance: llm-draft
+    change_ref: "#47"
