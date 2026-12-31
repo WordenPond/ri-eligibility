@@ -18,7 +18,8 @@ class _Out(BaseModel):
 class ReportOut(_Out):
     """What every report says of itself. ``as_of``: it counts what was recorded by then.
     ``demo_decisions_left_out``: decisions made in the period in DEMO MODE, which never count.
-    ``demo``: the system is in DEMO MODE, so the report can't be submitted."""
+    ``demo``: the system is in DEMO MODE, so the report can't be submitted. ``counted_at``: when
+    the worker finished counting it (#399); ``preparing``: a newer count is being prepared."""
 
     report: str
     since: date
@@ -27,6 +28,8 @@ class ReportOut(_Out):
     demo: bool
     demo_decisions_left_out: int
     disclaimer: str
+    counted_at: datetime | None = None
+    preparing: bool = False
 
 
 class RenewalsOut(_Out):
@@ -173,3 +176,19 @@ class RunOut(RunSummaryOut):
 class RunsOut(_Out):
     runs: list[RunSummaryOut]
     more: bool  # there are older ones
+
+
+class RequestOut(_Out):
+    """A report asked to be counted (#399). ``state``: ``preparing`` until the worker has counted
+    it, then ``counted``, or ``refused`` with the reason. ``run``: the run it was kept as, when it
+    was asked to be kept."""
+
+    id: uuid.UUID
+    report: str
+    since: date
+    until: date
+    as_of: datetime
+    asked_at: datetime
+    state: Literal["preparing", "counted", "refused"]
+    refused: str | None
+    run: uuid.UUID | None

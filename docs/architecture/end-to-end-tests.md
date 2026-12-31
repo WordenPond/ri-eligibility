@@ -30,6 +30,7 @@ in to GitHub can download it, so it is uploaded only once the scan below found i
 | `medicaid.spec.ts` | MSP, EAD and LTSS, each for a couple: apply, find it in the list, decide, open the decision |
 | `keyboard.spec.ts` | An EAD application filed, decided and denied without a mouse. At every Tab the focus has to be visible |
 | `manual.spec.ts` | The policy manual, its figures and its rules, each with the independence notice, without signing in |
+| `reports.spec.ts` | A supervisor asks for the FNS-366B, the page says it is being counted, and shows it once the `reports` worker has counted it (#399) |
 
 **In every test:** an error in the browser's console, a script that throws, or something the content
 security policy blocks fails it. axe checks each page visited (WCAG 2.1 A and AA).

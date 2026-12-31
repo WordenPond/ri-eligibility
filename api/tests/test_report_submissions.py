@@ -5,6 +5,7 @@ import csv
 import io
 import itertools
 import uuid
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -16,7 +17,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.core.audit import AuditAction, Purpose
+from app.core.audit import AuditAction, Purpose, acting_as
 from app.core.auth import Role
 from app.models.application import Application
 from app.models.audit import AuditEvent
@@ -30,6 +31,7 @@ from app.reports.worksheet import NOT_SHOWN, worksheet
 from app.rules import Outcome
 from app.schemas.reports import FigureOut, FormOut
 from app.services.parameters import load_parameters
+from app.services.report_requests import WORKER, ReportRequests
 from tests.auth_helpers import bearer
 from tests.db_helpers import DemoMode
 from tests.figures import reviewed_figures
@@ -44,10 +46,12 @@ from tests.test_reports import (
     Office,
     _engaged,
     at,
+    counted,
     figures,
     lines,
     office,
     values,
+    worked,
 )
 
 __all__ = ["figures", "office"]  # fixtures
@@ -325,19 +329,27 @@ def small(owner_session: Session, figures: list[ParameterValue]) -> None:
 SMALL = "reporting.small_count"
 
 
-def _run(api: TestClient, who: dict[str, str], **asked: Any) -> dict[str, Any]:
-    made = api.post(RUNS, headers=who, json={"report": "fns_366b", "fiscal_year": 2026} | asked)
-    assert made.status_code == 201, made.text
-    found: dict[str, Any] = made.json()
+def _ran(api: TestClient, who: dict[str, str], said: dict[str, Any]) -> dict[str, Any]:
+    """Ask for a run, let the worker count and keep it, and read it."""
+    made = api.post(RUNS, headers=who, json=said)
+    assert made.status_code == 202, made.text
+    request = made.json()
+    assert (request["state"], request["run"]) == ("preparing", None)
+    assert worked() == 1
+    done = api.get(f"/v1/reports/requests/{request['id']}", headers=who).json()
+    assert done["state"] == "counted", done
+    found: dict[str, Any] = api.get(f"{RUNS}/{done['run']}", headers=who).json()
     return found
+
+
+def _run(api: TestClient, who: dict[str, str], **asked: Any) -> dict[str, Any]:
+    return _ran(api, who, {"report": "fns_366b", "fiscal_year": 2026} | asked)
 
 
 def _past(api: TestClient, who: dict[str, str], month: int = 1, **asked: Any) -> dict[str, Any]:
-    said = {"report": "eligibility_processing", "year": 2026, "month": month} | asked
-    made = api.post(RUNS, headers=who, json=said)
-    assert made.status_code == 201, made.text
-    found: dict[str, Any] = made.json()
-    return found
+    return _ran(
+        api, who, {"report": "eligibility_processing", "year": 2026, "month": month} | asked
+    )
 
 
 @pytest.mark.db
@@ -351,7 +363,7 @@ def test_only_supervisors_run_and_read_them(
     for role in Role:
         who = bearer(mint(sub=f"{role}-0001", roles=(role.value,)))
         ok = role is Role.SUPERVISOR
-        assert api.post(RUNS, headers=who, json=asked).status_code == (201 if ok else 403), role
+        assert api.post(RUNS, headers=who, json=asked).status_code == (202 if ok else 403), role
         for url in urls:
             assert api.get(url, headers=who).status_code == (200 if ok else 403), (role, url)
 
@@ -366,7 +378,7 @@ def test_a_run_stays_as_it_was(
     assert (made["since"], made["until"]) == ("2025-10-01", "2025-12-31")
     assert (made["run_by"], made["demo"], made["updates"]) == ("supervisor-0001", False, None)
     office.decide(application, date(2025, 11, 5))
-    live = api.get("/v1/reports/fns-366b?fiscal_year=2026&quarter=1", headers=supervisor).json()
+    live = counted(api, supervisor, "/v1/reports/fns-366b?fiscal_year=2026&quarter=1").json()
     kept = api.get(f"{RUNS}/{made['id']}", headers=supervisor).json()
     assert kept == made
 
@@ -413,6 +425,33 @@ def test_the_update_takes_the_place_of_the_months_report(
 
 
 @pytest.mark.db
+def test_the_worker_checks_again_what_a_run_takes_the_place_of(
+    api: TestClient, supervisor: dict[str, str], db_session: Session
+) -> None:
+    """The API refuses at once what it can see is wrong. The worker keeps what it counted, so it
+    checks again: a run it would keep in place of another report is refused, and nothing kept."""
+    month = _past(api, supervisor)
+    with acting_as(replace(WORKER, actor_id="supervisor-0001")):
+        asked = ReportRequests(db_session).ask(
+            "eligibility_processing",
+            date(2026, 2, 1),
+            date(2026, 2, 28),
+            "supervisor-0001",
+            keep=True,
+            updates=uuid.UUID(month["id"]),
+        )
+    db_session.commit()
+    assert worked() == 1
+    done = api.get(f"/v1/reports/requests/{asked.id}", headers=supervisor).json()
+    assert (done["state"], done["refused"], done["run"]) == (
+        "refused",
+        "updates_another_report",
+        None,
+    )
+    assert len(db_session.scalars(select(ReportRun)).all()) == 1
+
+
+@pytest.mark.db
 def test_the_list_is_newest_first_in_pages(
     api: TestClient,
     supervisor: dict[str, str],
@@ -452,7 +491,8 @@ def test_what_is_not_there_or_not_over_is_refused(
         assert (refused.status_code, refused.json()["detail"]) == (code, why)
     url = "/v1/reports/eligibility-processing-update?year=2026&month=1&as_of=2026-05-01T0"
     assert api.get(f"{url}3:59:59Z", headers=supervisor).status_code == 422
-    assert api.get(f"{url}4:00:00Z", headers=supervisor).status_code == 200
+    assert api.get(f"{url}4:00:00Z", headers=supervisor).status_code == 404  # not counted yet
+    assert counted(api, supervisor, f"{url}4:00:00Z").status_code == 200
     assert api.post(RUNS, headers=supervisor, json={"report": "caseload"}).status_code == 422
 
 
@@ -527,7 +567,8 @@ def test_every_use_is_recorded_with_nobody_in_it(
         select(AuditEvent).where(AuditEvent.resource_type == "report_run").order_by(AuditEvent.seq)
     ).all()
     assert [(e.action, e.fields) for e in events] == [
-        (AuditAction.CREATE, ["fns_366b"]),
+        (AuditAction.CREATE, ["fns_366b"]),  # by the worker, for the supervisor
+        (AuditAction.READ, ["fns_366b"]),  # read once kept
         (AuditAction.READ, []),
         (AuditAction.READ, ["fns_366b"]),
         (AuditAction.READ, ["fns_366b", "copy:agency"]),

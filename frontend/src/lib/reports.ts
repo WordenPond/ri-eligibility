@@ -1,5 +1,6 @@
-/** The reports (ADR 0012, #332, #333): docs/architecture/reports.md. Totals only, counted live. */
-import { apiGet } from './api';
+/** The reports (ADR 0012, #332, #333): docs/architecture/reports.md. Totals only, counted by the
+ * `reports` worker when asked for, and kept (#399). */
+import { apiGet, apiPost } from './api';
 
 export type ReportedProgram = 'snap' | 'magi' | 'ead' | 'ltss' | 'msp';
 
@@ -12,7 +13,26 @@ export interface Report {
   as_of: string;
   demo: boolean;
   demo_decisions_left_out: number;
+  /** When the worker finished counting it. */
+  counted_at: string | null;
+  /** A newer count is being prepared. */
+  preparing: boolean;
 }
+
+/** A report asked to be counted, which the worker hasn't counted yet (or couldn't). */
+export interface Asked {
+  id: string;
+  report: string;
+  since: string;
+  until: string;
+  as_of: string;
+  asked_at: string;
+  state: 'preparing' | 'counted' | 'refused';
+  refused: string | null;
+  run: string | null;
+}
+
+export const isAsked = (found: Report | Asked): found is Asked => 'state' in found;
 
 export interface ProgramCaseload {
   program: ReportedProgram;
@@ -96,12 +116,22 @@ export const REPORTS = {
 export type ReportName = keyof typeof REPORTS;
 export const REPORT_NAMES = Object.keys(REPORTS) as ReportName[];
 
+/** The latest count of a report, or what is being prepared when none is ready yet. Refused with
+ * 404 (`not_counted`) when nobody asked for it. */
 export const getReport = <R extends Report>(
   name: ReportName,
   period: Record<string, string>,
   token: string,
-): Promise<R> =>
+): Promise<R | Asked> =>
   apiGet(`/v1/reports/${name}?${new URLSearchParams(period).toString()}`, undefined, token);
+
+/** Ask for a report to be counted again, as of now. */
+export const askReport = (
+  name: ReportName,
+  period: Record<string, string>,
+  token: string,
+): Promise<Asked> =>
+  apiPost(`/v1/reports/${name}?${new URLSearchParams(period).toString()}`, null, token);
 
 const nth = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 

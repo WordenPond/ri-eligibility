@@ -22,6 +22,7 @@ from app.synthetic.generator import generate
 from loadtest.office import bearer, connect, jwks, signing_key
 
 TARGET = 1.0  # seconds for a page (ADR 0013)
+COUNTING = 3600.0  # seconds a report may take the worker to count (#399)
 AT_MOST = 60.0  # seconds before a request is given up
 SAMPLES = 12
 BUDGET = 20.0  # seconds spent on one page: a slow one is asked for fewer times
@@ -86,6 +87,14 @@ def _get(path: str, kind: str = "snap") -> Callable[[Sample], Ask]:
 
 W, S, A = "eligibility_worker", "supervisor", "auditor"
 DAYS = "since=2026-12-01&until=2026-12-28"
+# Counted by the ``reports`` worker while the crowds work (#399): how long each takes, and whether
+# everyday pages slow down meanwhile. Their pages then read what it kept.
+REPORTS = {
+    "Report: caseload": f"/v1/reports/caseload?{DAYS}",
+    "Report: compliance": f"/v1/reports/compliance?{DAYS}",
+    "Report: FNS-366B": "/v1/reports/fns-366b?fiscal_year=2026&quarter=4",
+    "Report: performance indicators": "/v1/reports/performance-indicators?year=2026&month=11",
+}
 PAGES = (
     Page("SNAP applications, newest", W, _get("/v1/snap/applications")),
     Page(
@@ -122,14 +131,7 @@ PAGES = (
             None,
         ),
     ),
-    Page("Report: caseload", S, _get(f"/v1/reports/caseload?{DAYS}")),
-    Page("Report: compliance", S, _get(f"/v1/reports/compliance?{DAYS}")),
-    Page("Report: FNS-366B", S, _get("/v1/reports/fns-366b?fiscal_year=2026&quarter=4")),
-    Page(
-        "Report: performance indicators",
-        S,
-        _get("/v1/reports/performance-indicators?year=2026&month=11"),
-    ),
+    *(Page(name, S, _get(path)) for name, path in REPORTS.items()),
     Page("Supervisor's dashboard", S, _get(f"/v1/supervisor/worker-activity?{DAYS}")),
     Page("Task queues", W, _get("/v1/tasks")),
 )
@@ -263,6 +265,38 @@ def one_at_a_time(
     return results, statements
 
 
+def ask_counts(client: httpx.Client, headers: dict[str, str]) -> dict[str, tuple[str, float]]:
+    """Ask for every report to be counted. By name: the request and when it was asked."""
+    asked = {}
+    for name, path in REPORTS.items():
+        made = client.post(path, headers=headers)
+        made.raise_for_status()
+        asked[name] = (made.json()["id"], time.monotonic())
+    return asked
+
+
+def counts(
+    client: httpx.Client, headers: dict[str, str], asked: dict[str, tuple[str, float]]
+) -> list[dict[str, Any]]:
+    """Wait for the worker to count each report asked for: how long it took from asking."""
+    found: dict[str, dict[str, Any]] = {}
+    while len(found) < len(asked):
+        for name, (request, began) in asked.items():
+            if name in found:
+                continue
+            state = client.get(f"/v1/reports/requests/{request}", headers=headers).json()
+            waited = time.monotonic() - began
+            if state["state"] != "preparing" or waited > COUNTING:
+                found[name] = {"report": name, "seconds": waited, "state": state["state"]}
+                print(
+                    f"{'ok  ' if state['state'] == 'counted' else 'FAIL'} counted {name:<36} "
+                    f"in {waited:8.1f} s  {state['state']}",
+                    flush=True,
+                )
+        time.sleep(1)
+    return [found[name] for name in REPORTS]
+
+
 def line(r: Result) -> str:
     return (
         f"{'FAIL' if r.problem else 'ok  ' if r.slowest <= TARGET else 'SLOW'} {r.page:<44} "
@@ -342,13 +376,17 @@ def measure(
     print(f"{sample.applications} applications", flush=True)
     with sign_ins(work), httpx.Client(base_url=url, timeout=AT_MOST) as client:
         client.get("/v1/snap/applications?page_size=1", headers=headers[W])  # warms it up
+        # The worker counts the reports while the crowds work: pages shouldn't slow down.
+        asked = ask_counts(client, headers[S])
         crowds = []  # first: a page that is given up leaves the API working on it for a while
         for n in workers:
             crowds.append(together(url, headers, n, seconds))
             print(json.dumps(crowds[-1]), flush=True)
+        counted = counts(client, headers[S], asked)
         results, statements = one_at_a_time(client, headers, sample, pages)
     out = {
         "applications": sample.applications,
+        "counted": counted,
         "pages": [asdict(r) for r in results],
         "statements": statements,
         "together": crowds,

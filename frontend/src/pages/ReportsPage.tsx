@@ -1,12 +1,15 @@
-/** The reports for supervisors (ADR 0012, #332, #333): totals counted live, never about a person.
+/** The reports for supervisors (ADR 0012, #332, #333): totals, never about a person, counted by the
+ * `reports` worker when asked for and kept (#399).
  * docs/architecture/reports.md. What belongs to a federal form is shown as the API gives it, in
  * the form's English; our own measures have words in both languages. */
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Guard } from '../auth/Guard';
-import { usePrivateQuery } from '../auth/usePrivateQuery';
+import { useAuth } from '../auth/useAuth';
+import { privateKey, usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
 import { SelectField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
@@ -15,12 +18,15 @@ import { PeriodForm } from '../components/PeriodForm';
 import { Table } from '../components/Table';
 import { longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import {
+  askReport,
   getReport,
+  isAsked,
   lastDays,
   monthsOver,
   quartersOver,
   REPORT_NAMES,
   REPORTS,
+  type Asked,
   type Caseload,
   type Compliance,
   type Form,
@@ -31,6 +37,8 @@ import {
 } from '../lib/reports';
 
 const CELL = 'py-2 pr-4 align-top';
+// How often to look again while a report is being counted, in milliseconds.
+const WAIT = 5000;
 
 function useWords() {
   const { t, i18n } = useTranslation();
@@ -138,6 +146,16 @@ function About({ report }: { report: Report }) {
         })}
       </p>
       <p className="mb-2">{t('reports.asOf', { at: moment(report.as_of, language) })}</p>
+      {report.counted_at && (
+        <p className="mb-2">
+          {t('reports.countedAt', { at: moment(report.counted_at, language) })}
+        </p>
+      )}
+      {report.preparing && (
+        <p role="status" className="mb-2 font-semibold">
+          {t('reports.preparingNewer')}
+        </p>
+      )}
       {report.demo && (
         <p className="mb-2 border-l-8 border-amber-700 bg-amber-50 p-3">{t('reports.demo')}</p>
       )}
@@ -322,16 +340,69 @@ function View({ name, report }: { name: ReportName; report: Report }) {
   return <FormView name={name} report={report as Form} />;
 }
 
+/** Ask for the report to be counted (again), as of now. */
+function Count({
+  name,
+  asked,
+  queryKey,
+  again,
+  busy,
+}: {
+  name: ReportName;
+  asked: Record<string, string>;
+  queryKey: string[];
+  again: boolean;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [refused, setRefused] = useState(false);
+  async function count() {
+    setAsking(true);
+    setRefused(false);
+    try {
+      await askReport(name, asked, user?.access_token as string);
+      await client.invalidateQueries({ queryKey: privateKey(user?.profile.sub, queryKey) });
+    } catch {
+      setRefused(true);
+    } finally {
+      setAsking(false);
+    }
+  }
+  return (
+    <div className="mb-6">
+      <Button onClick={() => void count()} busy={asking || busy}>
+        {t(again ? 'reports.countAgain' : 'reports.count')}
+      </Button>
+      {refused && (
+        <p role="alert" className="mt-2">
+          {t('reports.countRefused')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function OneReport({ name }: { name: ReportName }) {
   const { t } = useTranslation();
   const { asked, form } = usePeriod(name);
-  const query = usePrivateQuery(['report', name, ...Object.values(asked)], (token) =>
-    getReport<Report>(name, asked, token),
+  const queryKey = ['report', name, ...Object.values(asked)];
+  const query = usePrivateQuery(
+    queryKey,
+    (token) => getReport<Report>(name, asked, token),
+    // While it is being counted, look again now and then.
+    { every: (found) => (found && (isAsked(found) || found.preparing) ? WAIT : false) },
   );
+  const found: Report | Asked | undefined = query.data;
   const problem = (status: number) =>
     t(
-      { 403: 'reports.noPermission', 422: `reports.refused.${REPORTS[name]}` }[status] ??
-        'reports.error',
+      {
+        403: 'reports.noPermission',
+        404: 'reports.notCounted',
+        422: `reports.refused.${REPORTS[name]}`,
+      }[status] ?? 'reports.error',
     );
   return (
     <>
@@ -343,13 +414,26 @@ function OneReport({ name }: { name: ReportName }) {
       <p className="mb-2">{t(`reports.about.${name}`)}</p>
       <p className="mb-6 font-semibold">{t('reports.warning')}</p>
       {form}
+      <Count
+        name={name}
+        asked={asked}
+        queryKey={queryKey}
+        again={!!found && !isAsked(found)}
+        busy={!!found && (isAsked(found) || found.preparing)}
+      />
       <Loaded query={query} loading={t('reports.loading')} problem={problem}>
-        {(report) => (
-          <>
-            <About report={report} />
-            <View name={name} report={report} />
-          </>
-        )}
+        {(report) =>
+          isAsked(report) ? (
+            <p role="status" className="font-semibold">
+              {t('reports.preparing')}
+            </p>
+          ) : (
+            <>
+              <About report={report} />
+              <View name={name} report={report} />
+            </>
+          )
+        }
       </Loaded>
     </>
   );

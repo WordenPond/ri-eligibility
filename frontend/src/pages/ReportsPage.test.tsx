@@ -8,6 +8,7 @@ import en from '../i18n/locales/en.json';
 import {
   lastDays,
   monthsOver,
+  type Asked,
   quartersOver,
   type Caseload,
   type Compliance,
@@ -38,6 +39,21 @@ const about = {
   demo: false,
   demo_decisions_left_out: 0,
   disclaimer: 'x',
+  counted_at: '2026-12-24T17:03:00Z',
+  preparing: false,
+};
+
+/** What the API answers while the worker counts a report (#399). */
+const ASKED: Asked = {
+  id: '00000000-0000-4000-8000-000000000001',
+  report: 'fns_366b',
+  since: '2026-07-01',
+  until: '2026-09-30',
+  as_of: '2026-12-24T17:00:00Z',
+  asked_at: '2026-12-24T17:00:00Z',
+  state: 'preparing',
+  refused: null,
+  run: null,
 };
 
 const SNAP: ProgramCaseload = {
@@ -134,10 +150,12 @@ function open(
   path: string,
   get: Record<string, () => Promise<unknown>> = {},
   permissions = SUPERVISOR,
+  post: (url: string) => Promise<unknown> = () => respond(202, ASKED),
 ) {
   const stubbed = stubApi({
     permissions,
     get: Object.fromEntries(Object.entries(get).map(([k, v]) => [`/v1/reports/${k}`, v])),
+    post,
   });
   return { ...stubbed, ...renderApp(path) };
 }
@@ -326,6 +344,82 @@ describe('a federal form', () => {
     expect(await screen.findByText(/Las líneas y sus notas están en inglés/)).toBeInTheDocument();
     expect(cells(row('3(d)'))[1]).toBe('No se mide');
     expect(screen.getByLabelText('Trimestre')).toHaveDisplayValue('Año fiscal 2026, trimestre 4');
+  });
+});
+
+describe('counted by the worker, and kept (#399)', () => {
+  const QUARTER = 'fns-366b?fiscal_year=2026&quarter=4';
+
+  it('says when it was counted, and counts it again when asked', async () => {
+    let counted = false;
+    const { posts } = open(
+      '/reports/fns-366b',
+      { [QUARTER]: () => respond(200, { ...FORM, preparing: counted }) },
+      SUPERVISOR,
+      () => {
+        counted = true;
+        return respond(202, ASKED);
+      },
+    );
+    expect(await screen.findByText(/^Counted on December 24, 2026.*12:03/)).toBeInTheDocument();
+    expect(screen.queryByText(/A newer count is being prepared/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Count again, as of now' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('A newer count is being prepared');
+    // The one counted before stays on the page meanwhile, and it can't be asked for twice.
+    expect(screen.getByText('Hearings held')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Count again, as of now' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(posts().map((p) => p.url)).toEqual([`/api/v1/reports/${QUARTER}`]);
+  });
+
+  it('asks for a report nobody has counted, and shows it once it is ready', async () => {
+    let state: 'none' | 'asked' | 'counted' = 'none';
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'setInterval'],
+      now: new Date('2026-12-24T17:00:00Z'),
+      shouldAdvanceTime: true,
+    });
+    const { container } = open(
+      '/reports/fns-366b',
+      {
+        [QUARTER]: () =>
+          ({
+            none: () => respond(404, { detail: 'not_counted' }),
+            asked: () => respond(202, ASKED),
+            counted: () => respond(200, FORM),
+          })[state](),
+      },
+      SUPERVISOR,
+      () => {
+        state = 'asked';
+        return respond(202, ASKED);
+      },
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "This report hasn't been counted for this period yet.",
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Count this report' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('This report is being counted.');
+    expect(await axeViolations(container)).toEqual([]);
+    state = 'counted';
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(await screen.findByText('Hearings held')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('says so when it could not be asked for', async () => {
+    open(
+      '/reports/fns-366b',
+      { [QUARTER]: () => respond(404, { detail: 'not_counted' }) },
+      SUPERVISOR,
+      () => respond(500, {}),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Count this report' }));
+    expect(
+      await screen.findByText("The report couldn't be asked for. Try again."),
+    ).toBeInTheDocument();
   });
 });
 

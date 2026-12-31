@@ -74,7 +74,7 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
-from app.models.report_run import ReportRun
+from app.models.report_run import ReportCount, ReportRequest, ReportRun
 from app.models.restoration import RestorationRecord
 from app.models.staff import StaffMember
 from app.models.status import (
@@ -157,6 +157,8 @@ __all__ = [
     "Relationship",
     "RelationshipCategory",
     "RelationshipType",
+    "ReportCount",
+    "ReportRequest",
     "ReportRun",
     "Residence",
     "ResidenceType",

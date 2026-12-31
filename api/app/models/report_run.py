@@ -41,4 +41,45 @@ class ReportRun(UUIDPrimaryKeyMixin, Base):
     created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
 
 
-__all__ = ["ReportRun"]
+class ReportRequest(UUIDPrimaryKeyMixin, Base):
+    """A report someone asked to be counted (#399). The ``reports`` worker counts it, outside the
+    processes that serve pages, and keeps the result as a ``ReportCount``. One with no count yet is
+    being prepared. ``keep``: to be kept as a ``ReportRun`` once counted, to submit it;
+    ``updates_id``: the earlier run that one is submitted in place of. Insert-only."""
+
+    __tablename__ = "report_request"
+    __table_args__ = (Index("ix_report_request_period", "report", "since", "until", "created_at"),)
+
+    report: Mapped[str] = mapped_column(String(40))
+    since: Mapped[date] = mapped_column()
+    until: Mapped[date] = mapped_column()
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    keep: Mapped[bool] = mapped_column(Boolean)
+    updates_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("report_run.id")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_by: Mapped[str] = mapped_column(String(200))  # actor id, never a name
+
+
+class ReportCount(Base):
+    """What the worker counted for a request: the report (``content``, its ``ReportOut``), or why it
+    couldn't (``refused``). ``run_id``: the run it was kept as, when asked to. ``started_at``: when
+    counting began; ``created_at``: when it ended. Insert-only, one for each request."""
+
+    __tablename__ = "report_count"
+
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("report_request.id"), primary_key=True
+    )
+    content: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    refused: Mapped[str | None] = mapped_column(String(60))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("report_run.id")
+    )
+    release_ref: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+__all__ = ["ReportCount", "ReportRequest", "ReportRun"]

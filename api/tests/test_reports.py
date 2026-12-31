@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -47,6 +48,7 @@ from app.reports.performance_indicators import TITLES as PI_TITLES
 from app.reports.performance_indicators import performance_indicators
 from app.reports.reasons import ESTABLISHED, PROCEDURAL, SUMMARY, procedural
 from app.reports.records import RULES, Records
+from app.reports.worker import Stop, work
 from app.rules import REGISTRY, Outcome, Program
 from app.schemas.reports import FormOut, MeasureOut, ProgramOut
 from app.services.determinations import REPORTED, conclusions, report_of
@@ -1152,17 +1154,32 @@ def supervisor(mint: Mint) -> dict[str, str]:
     return bearer(mint(sub="supervisor-0001", roles=("supervisor",)))
 
 
+def worked() -> int:
+    """What the ``reports`` worker does: count every report waiting."""
+    return work(Stop(), once=True)
+
+
+def counted(api: TestClient, who: dict[str, str], url: str) -> httpx.Response:
+    """Ask for a report, let the worker count it, and read it."""
+    asked = api.post(url, headers=who)
+    assert asked.status_code == 202, asked.text
+    worked()
+    return api.get(url, headers=who)
+
+
 def test_only_supervisors_run_reports(api: TestClient, mint: Mint, db_session: Session) -> None:
     allowed = {role for role, perms in ROLE_PERMISSIONS.items() if Permission.REPORT_RUN in perms}
     assert allowed == {Role.SUPERVISOR}
     assert {r for r, why in ROLE_PURPOSES.items() if Purpose.REPORTING in why} == {Role.SUPERVISOR}
     assert Purpose.REPORTING not in FTI_PURPOSES
     for url in READS:
-        assert api.get(url).status_code == 401
+        assert (api.get(url).status_code, api.post(url).status_code) == (401, 401)
         for role in Role:
             who = bearer(mint(sub=f"{role}-0001", roles=(role.value,)))
-            expected = 200 if role is Role.SUPERVISOR else 403
-            assert api.get(url, headers=who).status_code == expected, (url, role)
+            ok = role is Role.SUPERVISOR
+            # Nothing was counted yet: a supervisor is told so, anyone else is refused.
+            assert api.get(url, headers=who).status_code == (404 if ok else 403), (url, role)
+            assert api.post(url, headers=who).status_code == (202 if ok else 403), (url, role)
 
 
 def test_a_read_is_recorded_for_reporting_with_nobody_in_it(
@@ -1171,7 +1188,7 @@ def test_a_read_is_recorded_for_reporting_with_nobody_in_it(
     """Whatever purpose the request came with, so a report can never see tax information."""
     asked = supervisor | {"X-Purpose-Of-Use": "eligibility_determination"}
     for url in READS:
-        shown = api.get(url, headers=asked)
+        shown = counted(api, asked, url)
         assert shown.status_code == 200, shown.text
         assert "not a State or federal filing" in shown.json()["disclaimer"].replace("This is ", "")
     events = db_session.scalars(
@@ -1207,19 +1224,20 @@ def test_a_read_is_recorded_for_reporting_with_nobody_in_it(
 def test_a_period_that_cannot_be_reported_is_refused(
     api: TestClient, supervisor: dict[str, str], db_session: Session, url: str, code: str
 ) -> None:
-    refused = api.get(f"/v1/reports/{url}", headers=supervisor)
-    assert (refused.status_code, refused.json()["detail"]) == (422, code)
+    for asked in (api.get, api.post):
+        refused = asked(f"/v1/reports/{url}", headers=supervisor)
+        assert (refused.status_code, refused.json()["detail"]) == (422, code)
 
 
 def test_a_past_period_as_of_a_moment(
     api: TestClient, supervisor: dict[str, str], db_session: Session
 ) -> None:
     url = "/v1/reports/performance-indicators?year=2025&month=11&as_of=2025-12-01T05:00:00Z"
-    shown = api.get(url, headers=supervisor).json()
+    shown = counted(api, supervisor, url).json()
     assert (shown["since"], shown["until"]) == ("2025-11-01", "2025-11-30")
     assert shown["as_of"].startswith("2025-12-01")
     ranged = "/v1/reports/caseload?since=2025-11-01&as_of=2026-01-01T12:00:00Z"
-    assert api.get(ranged, headers=supervisor).json()["until"] == "2025-11-30"
+    assert counted(api, supervisor, ranged).json()["until"] == "2025-11-30"
 
 
 def test_every_report_is_labeled_in_demo_mode(
@@ -1228,7 +1246,7 @@ def test_every_report_is_labeled_in_demo_mode(
     for on in (True, False):
         demo_mode(on)
         for url in READS:
-            assert api.get(url, headers=supervisor).json()["demo"] is on
+            assert counted(api, supervisor, url).json()["demo"] is on
 
 
 def test_an_application_decided_through_the_api(
@@ -1246,7 +1264,7 @@ def test_an_application_decided_through_the_api(
     url = f"/v1/reports/caseload?since={since}&until={today.isoformat()}"
 
     def msp() -> dict[str, Any]:
-        shown = api.get(url, headers=supervisor)
+        shown = counted(api, supervisor, url)
         assert shown.status_code == 200, shown.text
         for private in (filed["application_id"], said["people"][0]["family_name"]):
             assert private not in shown.text

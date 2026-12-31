@@ -12,13 +12,19 @@ export function usePrivateQuery<T>(
   read: (token: string) => Promise<T>,
   // Keep what was read on screen while another key is read, so the page doesn't unmount (and
   // lose its focus and open forms) when, say, the day asked about changes.
-  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+  // ``every``: read again after that many milliseconds while it says so, such as while a report
+  // is being counted; false to stop.
+  {
+    keepPrevious = false,
+    every,
+  }: { keepPrevious?: boolean; every?: (found: T | undefined) => number | false } = {},
 ) {
   const { user } = useAuth();
   return useQuery({
     queryKey: privateKey(user?.profile.sub, key),
     queryFn: () => read(user?.access_token as string),
     placeholderData: keepPrevious ? keepPreviousData : undefined,
+    refetchInterval: every ? (query) => every(query.state.data) : undefined,
     enabled: !!user,
     retry: false,
     staleTime: Infinity,

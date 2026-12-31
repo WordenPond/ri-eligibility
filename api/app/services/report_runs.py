@@ -1,7 +1,7 @@
 """Reports kept as they were run to be submitted (ADR 0012, #334): docs/architecture/reports.md."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
@@ -57,9 +57,15 @@ class ReportRuns:
 
 
 def _same(out: FormOut, earlier: ReportRun) -> bool:
-    """CMS's three-month update takes the place of the month's own report, never the reverse."""
-    return earlier.report in (out.report, out.report.removesuffix(UPDATE)) and (
+    return takes_place_of(earlier, out.report, out.since, out.until, out.demo)
+
+
+def takes_place_of(earlier: ReportRun, report: str, since: date, until: date, demo: bool) -> bool:
+    """Whether a run of ``report`` may be submitted in place of ``earlier``: the same report and
+    period, both demos or neither. CMS's three-month update takes the place of the month's own
+    report, never the reverse."""
+    return earlier.report in (report, report.removesuffix(UPDATE)) and (
         earlier.since,
         earlier.until,
         earlier.demo,
-    ) == (out.since, out.until, out.demo)
+    ) == (since, until, demo)

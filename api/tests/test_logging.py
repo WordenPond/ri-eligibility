@@ -27,8 +27,9 @@ IDS = {
     *("person_id", "request_id", "resource_id", "survivor_id"),
 }
 ABOUT_THE_SYSTEM = {
-    *("added", "constraint", "demo_mode", "environment", "error", "exc_info", "method", "path"),
+    *("added", "constraint", "counted", "demo_mode", "environment", "error", "exc_info", "method"),
     *(
+        "path",
         "permission",
         "refused",
         "retired",

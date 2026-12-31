@@ -11,25 +11,21 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction, Purpose, acting_as, current_context
 from app.core.auth import Permission, Principal
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.models.report_run import ReportRun
+from app.models.report_run import ReportCount, ReportRequest, ReportRun
 from app.notices.snap import RHODE_ISLAND
 from app.params import ParameterError
-from app.reports.caseload import caseload
-from app.reports.compliance import compliance
 from app.reports.eligibility_processing import (
-    eligibility_processing,
-    eligibility_processing_update,
     outcomes_day,
 )
-from app.reports.fns_366b import fns_366b, quarter
-from app.reports.forms import FORMS
-from app.reports.performance_indicators import month_of, performance_indicators
+from app.reports.fns_366b import quarter
+from app.reports.performance_indicators import month_of
 from app.reports.records import end_of
 from app.reports.worksheet import Copy, form_of, worksheet
 from app.routes.security import authorize
@@ -38,7 +34,7 @@ from app.schemas.reports import (
     ComplianceOut,
     FormOut,
     QuarterRunIn,
-    ReportOut,
+    RequestOut,
     RunIn,
     RunOut,
     RunsOut,
@@ -46,7 +42,8 @@ from app.schemas.reports import (
 )
 from app.services.audit import default_audit_log
 from app.services.parameters import parameter_set
-from app.services.report_runs import NotAnEarlierRunError, ReportRuns
+from app.services.report_requests import ReportRequests, shown
+from app.services.report_runs import ReportRuns, takes_place_of
 from app.services.worker_activity import PeriodError, period
 
 router = APIRouter(prefix="/v1/reports", tags=["reports"])
@@ -89,19 +86,56 @@ def _days(since: date | None, until: date | None, as_of: datetime) -> tuple[date
     return first, last
 
 
-async def _run[R: ReportOut](
-    make: Callable[[Session, date, date, datetime], R],
+async def _shown(
+    session: Session, report: str, since: date, until: date, as_of: datetime | None
+) -> Any:
+    """The latest count of a report and period (with ``as_of``, of that moment): 200 with it, 202
+    while only one is being prepared, 404 ``not_counted`` when none was asked for."""
+
+    def read() -> Any:
+        latest = ReportRequests(session).latest(report, since, until, as_of)
+        if latest.count is not None:
+            default_audit_log().record(AuditAction.READ, "report", (), fields=[report])
+            return shown(latest.count, latest.waiting)
+        if latest.waiting is not None:
+            return JSONResponse(_request(latest.waiting, None).model_dump(mode="json"), 202)
+        raise HTTPException(404, "not_counted")
+
+    return await _reporting(read)
+
+
+async def _asked(
     session: Session,
+    principal: Principal,
+    report: str,
     since: date,
     until: date,
-    as_of: datetime,
-) -> R:
-    def run() -> R:
-        out = make(session, since, until, as_of)
-        default_audit_log().record(AuditAction.READ, "report", (), fields=[out.report])
-        return out
+    as_of: datetime | None,
+    **kept: Any,
+) -> RequestOut:
+    """Ask for a report to be counted, as of ``as_of`` or now: the worker counts it."""
 
-    return await _reporting(run)
+    def ask() -> RequestOut:
+        row = ReportRequests(session).ask(report, since, until, principal.subject, as_of, **kept)
+        session.commit()
+        return _request(row, None)
+
+    return await _reporting(ask)
+
+
+def _request(row: ReportRequest, count: ReportCount | None) -> RequestOut:
+    state = "preparing" if count is None else "refused" if count.refused else "counted"
+    return RequestOut(
+        id=row.id,
+        report=row.report,
+        since=row.since,
+        until=row.until,
+        as_of=row.as_of,
+        asked_at=row.created_at,
+        state=state,
+        refused=count.refused if count else None,
+        run=count.run_id if count else None,
+    )
 
 
 async def _reporting[R](work: Callable[[], R]) -> R:
@@ -115,128 +149,205 @@ async def _reporting[R](work: Callable[[], R]) -> R:
     return await run_in_threadpool(run)
 
 
-@router.get("/caseload")
+Session_ = Annotated[Session, Depends(get_db)]
+Since = Annotated[date | None, Query()]
+Until = Annotated[date | None, Query()]
+Year = Annotated[int, YEARS]
+Month = Annotated[int, Query(ge=1, le=12)]
+Quarter = Annotated[int, Query(alias="quarter", ge=1, le=4)]
+COUNTED: dict[int | str, dict[str, Any]] = {202: {"model": RequestOut}, 404: {}}
+
+
+def _caseload_days(
+    since: date | None, until: date | None, as_of: datetime | None
+) -> tuple[date, date]:
+    return _days(since, until, _moment(as_of))
+
+
+@router.get("/caseload", response_model=CaseloadOut, responses=COUNTED)
 async def read_caseload(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    since: Annotated[date | None, Query()] = None,
-    until: Annotated[date | None, Query()] = None,
-    as_of: AsOf = None,
-) -> CaseloadOut:
+    _: Supervisor, session: Session_, since: Since = None, until: Until = None, as_of: AsOf = None
+) -> Any:
     """Volume, processing time, approvals and denials, and renewals, by program, for a period of
-    days in Rhode Island (by default the last 30, at most 92)."""
-    moment = _moment(as_of)
-    return await _run(caseload, session, *_days(since, until, moment), moment)
+    days in Rhode Island (by default the last 30, at most 92), as last counted."""
+    return await _shown(session, "caseload", *_caseload_days(since, until, as_of), as_of)
 
 
-@router.get("/compliance")
+@router.post("/caseload", status_code=202)
+async def count_caseload(
+    principal: Supervisor,
+    session: Session_,
+    since: Since = None,
+    until: Until = None,
+    as_of: AsOf = None,
+) -> RequestOut:
+    """Count the caseload report again, as of now unless asked."""
+    days = _caseload_days(since, until, as_of)
+    return await _asked(session, principal, "caseload", *days, as_of)
+
+
+@router.get("/compliance", response_model=ComplianceOut, responses=COUNTED)
 async def read_compliance(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    since: Annotated[date | None, Query()] = None,
-    until: Annotated[date | None, Query()] = None,
-    as_of: AsOf = None,
-) -> ComplianceOut:
+    _: Supervisor, session: Session_, since: Since = None, until: Until = None, as_of: AsOf = None
+) -> Any:
     """How the time limits in the law were kept, by program, for what was due in a period of days
-    in Rhode Island (by default the last 30, at most 92)."""
-    moment = _moment(as_of)
-    return await _run(compliance, session, *_days(since, until, moment), moment)
+    in Rhode Island (by default the last 30, at most 92), as last counted."""
+    return await _shown(session, "compliance", *_caseload_days(since, until, as_of), as_of)
 
 
-@router.get("/fns-366b")
+@router.post("/compliance", status_code=202)
+async def count_compliance(
+    principal: Supervisor,
+    session: Session_,
+    since: Since = None,
+    until: Until = None,
+    as_of: AsOf = None,
+) -> RequestOut:
+    """Count the compliance report again, as of now unless asked."""
+    days = _caseload_days(since, until, as_of)
+    return await _asked(session, principal, "compliance", *days, as_of)
+
+
+def _quarter(fiscal_year: int, number: int, as_of: datetime | None) -> tuple[date, date]:
+    first, last = quarter(fiscal_year, number)
+    _over(last, _moment(as_of))
+    return first, last
+
+
+def _month(
+    year: int, month: int, as_of: datetime | None, *, update: bool = False
+) -> tuple[date, date]:
+    first, last = month_of(date(year, month, 1))
+    _over(outcomes_day(first) if update else last, _moment(as_of))
+    return first, last
+
+
+@router.get("/fns-366b", response_model=FormOut, responses=COUNTED)
 async def read_fns_366b(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    fiscal_year: Annotated[int, YEARS],
-    quarter_number: Annotated[int, Query(alias="quarter", ge=1, le=4)],
+    _: Supervisor, session: Session_, fiscal_year: Year, quarter_number: Quarter, as_of: AsOf = None
+) -> Any:
+    """Certification and fair hearings of FNS-366B, for a quarter of a federal fiscal year, as
+    last counted."""
+    days = _quarter(fiscal_year, quarter_number, as_of)
+    return await _shown(session, "fns_366b", *days, as_of)
+
+
+@router.post("/fns-366b", status_code=202)
+async def count_fns_366b(
+    principal: Supervisor,
+    session: Session_,
+    fiscal_year: Year,
+    quarter_number: Quarter,
     as_of: AsOf = None,
-) -> FormOut:
-    """Certification and fair hearings of FNS-366B, for a quarter of a federal fiscal year."""
-    moment = _moment(as_of)
-    first, last = quarter(fiscal_year, quarter_number)
-    _over(last, moment)
-    return await _run(fns_366b, session, first, last, moment)
+) -> RequestOut:
+    """Count FNS-366B again, as of now unless asked."""
+    days = _quarter(fiscal_year, quarter_number, as_of)
+    return await _asked(session, principal, "fns_366b", *days, as_of)
 
 
-@router.get("/performance-indicators")
+@router.get("/performance-indicators", response_model=FormOut, responses=COUNTED)
 async def read_performance_indicators(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    year: Annotated[int, YEARS],
-    month: Annotated[int, Query(ge=1, le=12)],
-    as_of: AsOf = None,
-) -> FormOut:
-    """CMS Performance Indicators 5 and 7 to 12 for a calendar month."""
-    moment = _moment(as_of)
-    first, last = month_of(date(year, month, 1))
-    _over(last, moment)
-    return await _run(performance_indicators, session, first, last, moment)
+    _: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> Any:
+    """CMS Performance Indicators 5 and 7 to 12 for a calendar month, as last counted."""
+    days = _month(year, month, as_of)
+    return await _shown(session, "performance_indicators", *days, as_of)
 
 
-@router.get("/eligibility-processing")
+@router.post("/performance-indicators", status_code=202)
+async def count_performance_indicators(
+    principal: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> RequestOut:
+    """Count the Performance Indicators again, as of now unless asked."""
+    days = _month(year, month, as_of)
+    return await _asked(session, principal, "performance_indicators", *days, as_of)
+
+
+@router.get("/eligibility-processing", response_model=FormOut, responses=COUNTED)
 async def read_eligibility_processing(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    year: Annotated[int, YEARS],
-    month: Annotated[int, Query(ge=1, le=12)],
-    as_of: AsOf = None,
-) -> FormOut:
+    _: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> Any:
     """CMS Eligibility Processing Data, the monthly report: renewals due and what became of them,
-    and hearings pending, as of the last day of a calendar month."""
-    moment = _moment(as_of)
-    first, last = month_of(date(year, month, 1))
-    _over(last, moment)
-    return await _run(eligibility_processing, session, first, last, moment)
+    and hearings pending, as of the last day of a calendar month, as last counted."""
+    days = _month(year, month, as_of)
+    return await _shown(session, "eligibility_processing", *days, as_of)
 
 
-@router.get("/eligibility-processing-update")
+@router.post("/eligibility-processing", status_code=202)
+async def count_eligibility_processing(
+    principal: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> RequestOut:
+    """Count the Eligibility Processing report again, as of now unless asked."""
+    days = _month(year, month, as_of)
+    return await _asked(session, principal, "eligibility_processing", *days, as_of)
+
+
+@router.get("/eligibility-processing-update", response_model=FormOut, responses=COUNTED)
 async def read_eligibility_processing_update(
-    _: Supervisor,
-    session: Annotated[Session, Depends(get_db)],
-    year: Annotated[int, YEARS],
-    month: Annotated[int, Query(ge=1, le=12)],
-    as_of: AsOf = None,
-) -> FormOut:
+    _: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> Any:
     """The Eligibility Processing report of a month again, with what became of the renewals that
-    were pending by the end of the third month after it. Refused until that month is over."""
-    moment = _moment(as_of)
-    first, last = month_of(date(year, month, 1))
-    _over(outcomes_day(first), moment)
-    return await _run(eligibility_processing_update, session, first, last, moment)
+    were pending by the end of the third month after it, as last counted. Refused until that month
+    is over."""
+    days = _month(year, month, as_of, update=True)
+    return await _shown(session, "eligibility_processing_update", *days, as_of)
+
+
+@router.post("/eligibility-processing-update", status_code=202)
+async def count_eligibility_processing_update(
+    principal: Supervisor, session: Session_, year: Year, month: Month, as_of: AsOf = None
+) -> RequestOut:
+    """Count the three-month update again, as of now unless asked."""
+    days = _month(year, month, as_of, update=True)
+    return await _asked(session, principal, "eligibility_processing_update", *days, as_of)
+
+
+@router.get("/requests/{request_id}")
+async def read_request(_: Supervisor, session: Session_, request_id: uuid.UUID) -> RequestOut:
+    """A report asked to be counted: still being prepared, counted, or refused, and the run it was
+    kept as."""
+
+    def read() -> RequestOut:
+        found = ReportRequests(session).get(request_id)
+        if found is None:
+            raise HTTPException(404, "request_not_found")
+        return _request(*found)
+
+    return await _reporting(read)
 
 
 # -- reports run to be submitted ------------------------------------------------------------------
 
 
-@router.post("/runs", status_code=201)
-async def run_report(
-    principal: Supervisor, session: Annotated[Session, Depends(get_db)], asked: RunIn
-) -> RunOut:
-    """Run a federal report and keep it as it is, to submit it. Nothing is sent."""
-    moment = _moment(asked.as_of)
+@router.post("/runs", status_code=202)
+async def run_report(principal: Supervisor, session: Session_, asked: RunIn) -> RequestOut:
+    """Run a federal report and keep it as it is, to submit it: the worker counts it, and the
+    request names the run once it is kept. Nothing is sent."""
     if isinstance(asked, QuarterRunIn):
-        first, last = quarter(asked.fiscal_year, asked.quarter)
+        days = _quarter(asked.fiscal_year, asked.quarter, asked.as_of)
     else:
-        first, last = month_of(date(asked.year, asked.month, 1))
-    updated = asked.report == "eligibility_processing_update"
-    _over(outcomes_day(first) if updated else last, moment)
+        update = asked.report == "eligibility_processing_update"
+        days = _month(asked.year, asked.month, asked.as_of, update=update)
 
-    def run() -> RunOut:
-        runs = ReportRuns(session)
-        earlier = runs.get(asked.updates) if asked.updates else None
-        if asked.updates and earlier is None:
-            raise HTTPException(404, "run_not_found")
-        read_at = datetime.now(RHODE_ISLAND)
-        out = FORMS[asked.report].make(session, first, last, moment)
-        try:
-            row = runs.keep(out, read_at, principal.subject, earlier)
-        except NotAnEarlierRunError:
-            raise HTTPException(422, "updates_another_report") from None
-        default_audit_log().record(AuditAction.CREATE, "report_run", [row.id], fields=[row.report])
+    def ask() -> RequestOut:
+        if asked.updates:
+            earlier = ReportRuns(session).get(asked.updates)
+            if earlier is None:
+                raise HTTPException(404, "run_not_found")
+            if not takes_place_of(earlier, asked.report, *days, get_settings().demo_mode):
+                raise HTTPException(422, "updates_another_report")
+        row = ReportRequests(session).ask(
+            asked.report,
+            *days,
+            principal.subject,
+            asked.as_of,
+            keep=True,
+            updates=asked.updates,
+        )
         session.commit()
-        return RunOut(**_summary(row), form=form_of(row))
+        return _request(row, None)
 
-    return await _reporting(run)
+    return await _reporting(ask)
 
 
 @router.get("/runs")
