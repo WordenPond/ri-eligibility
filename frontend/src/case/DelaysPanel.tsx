@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { Loaded } from '../components/Loaded';
 import { SelectField, TextField } from '../components/fields';
 import {
@@ -72,12 +73,12 @@ function OnRecord({
       )}
       {mayRecord && (
         <div className="mt-2">
-          <Button
+          <ConfirmButton
             busy={saving}
-            onClick={() => void save((token) => retractDelay(late, delay.id, token))}
+            onConfirm={() => save((token) => retractDelay(late, delay.id, token))}
           >
             {t('delays.retract', { reason })}
-          </Button>
+          </ConfirmButton>
         </div>
       )}
     </li>
@@ -107,7 +108,8 @@ function RecordForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const incomplete = !reason || !began;
+    // A postponed SNAP hearing needs the day it was put off to (7 CFR 273.15(c)(4)).
+    const incomplete = !reason || !began || (postponed && !ended);
     setMissing(incomplete);
     if (incomplete || saving) return;
     const body = {

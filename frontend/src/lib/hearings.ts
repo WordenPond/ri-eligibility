@@ -241,6 +241,7 @@ export const recordHearingNoticeGiven = (
     kind: HearingNoticeKind;
     language: string;
     method: DeliveryMethod;
+    given_on?: string;
     representative?: string;
   },
   token: string,

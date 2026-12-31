@@ -37,7 +37,7 @@ import {
   type HearingNoticeKind,
 } from '../lib/hearings';
 import { SelectField } from '../components/fields';
-import { longDate } from '../lib/format';
+import { longDate, todayInRhodeIsland } from '../lib/format';
 
 export function NoticeText({ notice }: { notice: Notice }) {
   return (
@@ -100,7 +100,7 @@ interface NoticeSource {
   notice: (language: string, token: string, copyFor?: string) => Promise<Notice>;
   deliveries: (token: string) => Promise<NoticeDelivery[]>;
   record: (
-    body: { language: string; method: DeliveryMethod; representative?: string },
+    body: { language: string; method: DeliveryMethod; given_on: string; representative?: string },
     token: string,
   ) => Promise<unknown>;
   /** What a 422 on recording means: too late for a decision's notice, outside the window for
@@ -131,18 +131,32 @@ function RecordGiven({
   copyFor: string;
   onRecorded: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const today = todayInRhodeIsland();
   const [method, setMethod] = useState<DeliveryMethod>('in_person');
+  // The day it was handed over or mailed, which can be before the day it is typed in: a change
+  // takes effect counted from it (42 CFR 431.211; 7 CFR 273.13(a)).
+  const [givenOn, setGivenOn] = useState(today);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [recorded, setRecorded] = useState<string | null>(null);
 
   async function record() {
+    setRecorded(null);
+    if (!givenOn || givenOn > today) {
+      setProblem('givenOn');
+      return;
+    }
     setSaving(true);
     setProblem(null);
     try {
       const whom = copyFor ? { representative: copyFor } : {};
-      await source.record({ language, method, ...whom }, user?.access_token as string);
+      await source.record(
+        { language, method, given_on: givenOn, ...whom },
+        user?.access_token as string,
+      );
+      setRecorded(givenOn);
       onRecorded();
     } catch (error) {
       setProblem(problemOf(error, source.refused));
@@ -165,10 +179,27 @@ function RecordGiven({
             <option value="by_mail">{t('notice.given.method.by_mail')}</option>
           </select>
         </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-semibold">{t('notice.given.onLabel')}</span>
+          <input
+            type="date"
+            className="rounded border border-slate-500 bg-white px-2 py-1"
+            value={givenOn}
+            max={today}
+            required
+            aria-invalid={problem === 'givenOn' || undefined}
+            onChange={(e) => setGivenOn(e.target.value)}
+          />
+        </label>
         <Button primary busy={saving} onClick={() => void record()}>
           {t(copyFor ? 'notice.copies.record' : 'notice.given.record')}
         </Button>
       </div>
+      {recorded && (
+        <p role="status" className="mt-4">
+          {t('notice.given.recorded', { date: longDate(recorded, i18n.language) })}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="mt-4 border-l-8 border-red-800 bg-red-50 p-4">
           {t(`notice.given.problem.${problem}`)}

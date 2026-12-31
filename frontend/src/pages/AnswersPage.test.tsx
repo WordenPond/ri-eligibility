@@ -1822,6 +1822,8 @@ describe('changes after the application (#182)', () => {
     expect(await screen.findByText(/the answers for December 20, 2026/)).toBeInTheDocument();
     expect(reads()).toContain(`/api${RECORDS}?on=2026-12-20`);
     expect(await screen.findByRole('button', { name: /^It stopped: Income/ })).toBeInTheDocument();
+    // The page stayed while the other day was read: the field typed in still has focus.
+    expect(screen.getByLabelText('Show what is on record on')).toHaveFocus();
   });
 });
 
