@@ -32,8 +32,9 @@ updates:
       # Runtime is Node 26 LTS; types must match the runtime major. See #70.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # TypeScript 7 waits for typescript-eslint, whose peer range ends below 6.1. Bump it when
-      # typescript-eslint accepts 7. See #70.
+      # `typescript` is TypeScript 6, for typescript-eslint alone, whose peer range ends below 6.1;
+      # the compiler is TypeScript 7, `@typescript/native`. When typescript-eslint no longer needs
+      # 6, make `typescript` 7 and drop `@typescript/native`. See #70.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
   # The browser tests. Playwright's version has to be that of its image (E2E_IMAGE, Makefile).
