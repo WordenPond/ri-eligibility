@@ -124,6 +124,23 @@ figures more often.
   in memory. They need those values as columns, and to run outside the processes that serve
   pages, with the result kept. With the fixes the API still ended the run of 29,400
   applications at its limit of 5 GB.
+
+  **#399 did both.** The values are a table beside each decision (`determination_report`), and the
+  `reports` worker counts a report when someone asks for it and keeps it
+  ([reports.md](reports.md#counted-by-a-worker-and-kept)). `measure` asks for the four reports
+  before its crowds, says how long the worker took for each while they work (`counted`), and then
+  measures their pages, which read what it kept. At 32,133 applications, on the same machine:
+
+  | Report | Page before | Worker, during the crowds | Page now |
+  |---|---|---|---|
+  | Caseload | 5.4 s | 6.5 s | 0.015 s |
+  | Compliance | 19.2 s | 8.8 s | 0.014 s |
+  | FNS-366B | 3.3 s | 2.0 s | 0.015 s |
+  | Performance indicators | 4.9 s | 5.2 s | 0.015 s |
+
+  The crowds' times were the same with the worker counting. Not measured again at 300,000: this
+  machine lacked the disk. However long a count takes there, it is the worker's time, not a
+  process that serves pages.
 - **Filing under a crowd.** Alone it takes 0.3 s, with 32 workers at once 4 to 5 s. Why wasn't
   looked into.
 

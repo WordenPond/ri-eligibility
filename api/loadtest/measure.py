@@ -276,25 +276,37 @@ def ask_counts(client: httpx.Client, headers: dict[str, str]) -> dict[str, tuple
 
 
 def counts(
-    client: httpx.Client, headers: dict[str, str], asked: dict[str, tuple[str, float]]
-) -> list[dict[str, Any]]:
-    """Wait for the worker to count each report asked for: how long it took from asking."""
+    url: str,
+    headers: dict[str, str],
+    asked: dict[str, tuple[str, float]],
+    out: list[dict[str, Any]],
+) -> None:
+    """Watch, while the crowds work, for the worker to count each report asked for. It counts one
+    at a time: ``ready`` is how long after asking, ``took`` how long after the one before."""
     found: dict[str, dict[str, Any]] = {}
-    while len(found) < len(asked):
-        for name, (request, began) in asked.items():
-            if name in found:
-                continue
-            state = client.get(f"/v1/reports/requests/{request}", headers=headers).json()
-            waited = time.monotonic() - began
-            if state["state"] != "preparing" or waited > COUNTING:
-                found[name] = {"report": name, "seconds": waited, "state": state["state"]}
-                print(
-                    f"{'ok  ' if state['state'] == 'counted' else 'FAIL'} counted {name:<36} "
-                    f"in {waited:8.1f} s  {state['state']}",
-                    flush=True,
-                )
-        time.sleep(1)
-    return [found[name] for name in REPORTS]
+    last = min(began for _, began in asked.values())
+    with httpx.Client(base_url=url, timeout=AT_MOST) as client:
+        while len(found) < len(asked):
+            for name, (request, began) in asked.items():
+                if name in found:
+                    continue
+                state = client.get(f"/v1/reports/requests/{request}", headers=headers).json()
+                now = time.monotonic()
+                if state["state"] != "preparing" or now - began > COUNTING:
+                    ready, took, last = now - began, now - last, now
+                    found[name] = {
+                        "report": name,
+                        "ready": ready,
+                        "took": took,
+                        "state": state["state"],
+                    }
+                    print(
+                        f"{'ok  ' if state['state'] == 'counted' else 'FAIL'} counted "
+                        f"{name:<36} ready {ready:7.1f} s  took {took:7.1f} s  {state['state']}",
+                        flush=True,
+                    )
+            time.sleep(0.5)
+    out.extend(found[name] for name in REPORTS)
 
 
 def line(r: Result) -> str:
@@ -377,12 +389,16 @@ def measure(
     with sign_ins(work), httpx.Client(base_url=url, timeout=AT_MOST) as client:
         client.get("/v1/snap/applications?page_size=1", headers=headers[W])  # warms it up
         # The worker counts the reports while the crowds work: pages shouldn't slow down.
-        asked = ask_counts(client, headers[S])
+        counted: list[dict[str, Any]] = []
+        watching = threading.Thread(
+            target=counts, args=(url, headers[S], ask_counts(client, headers[S]), counted)
+        )
+        watching.start()
         crowds = []  # first: a page that is given up leaves the API working on it for a while
         for n in workers:
             crowds.append(together(url, headers, n, seconds))
             print(json.dumps(crowds[-1]), flush=True)
-        counted = counts(client, headers[S], asked)
+        watching.join()
         results, statements = one_at_a_time(client, headers, sample, pages)
     out = {
         "applications": sample.applications,
