@@ -34,7 +34,7 @@ from app.services.household import HouseholdGraph
 from app.services.person import PersonService
 from app.services.task_queues import TaskQueues, _evidence_models
 from tests.db_helpers import RegisterFacts, fti_access
-from tests.test_hearings import Case, _today, app_id, case
+from tests.test_hearings import WRITTEN, Case, _today, app_id, case
 from tests.test_ltss_applications import reviewed
 from tests.test_record_scope import assister
 from tests.test_snap_determinations import Family
@@ -274,7 +274,9 @@ def test_filing_deciding_telling_and_appealing_mark_the_application(
     case.hearings.schedule(hearing, scheduled_for=datetime(2027, 1, 5, 15, tzinfo=UTC))
     db_session.commit()
     assert marked() == {application}
-    case.hearings.decide(hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today())
+    case.hearings.decide(
+        hearing, outcome=HearingOutcome.UPHELD, decided_on_day=_today(), written=WRITTEN
+    )
     db_session.commit()
     assert marked() == {application}
 
