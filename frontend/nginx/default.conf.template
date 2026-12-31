@@ -1,6 +1,12 @@
 # Rendered at container start by the nginx image's envsubst step.
 # Only defined environment variables (API_UPSTREAM, AUTH_UPSTREAM) are substituted; nginx's own
 # $vars are kept.
+
+# An API path can carry a capability (the random key of an application draft): log API requests
+# without it. The API logs which route each request matched.
+log_format api_without_path '$remote_addr [$time_local] "$request_method /api" $status '
+                            '$body_bytes_sent $request_time';
+
 server {
   listen 8080;
   root /usr/share/nginx/html;
@@ -12,6 +18,7 @@ server {
   # headers live in `location /` only, because nginx would otherwise inherit server-level
   # add_header into this block and send duplicate, conflicting CSPs.
   location /api/ {
+    access_log /var/log/nginx/access.log api_without_path;
     proxy_pass ${API_UPSTREAM}/;
     proxy_set_header Host $host;
     # The address nginx saw, replacing anything the client sent: the API records it as the
@@ -56,6 +63,8 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     add_header Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
     try_files $uri /index.html;
   }

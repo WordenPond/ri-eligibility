@@ -29,6 +29,7 @@ from app.rules.programs.ltss.eligibility import LtssApplicationFacts, ltss_appli
 from app.rules.programs.magi.application import MagiApplicationFacts, magi_application
 from app.rules.programs.msp.application import MspApplicationFacts, msp_application
 from app.rules.programs.snap.eligibility import SnapEligibilityFacts, snap_eligibility
+from app.schemas.hearing_notice import HearingNoticeOut
 from app.schemas.notice import NoticeOut
 from app.schemas.snap_nac import NacNoticeOut
 from app.schemas.snap_restoration import RestorationNoticeOut
@@ -1294,6 +1295,18 @@ def _magi_ce_renewal() -> Determination:
     return medicaid("magi", _magi_engaged(enrollment=enrolled), JUL_6, date(2028, 1, 1), at)
 
 
+def _magi_ce_renewal_form() -> tuple[Determination, Determination]:
+    """The same renewal, but Ann also reported that her wages changed, and nothing proves it yet:
+    one notice is the renewal form and the notice of noncompliance."""
+    before = _magi_ce_shown()
+    enrolled = {"start": "2027-07-01", "end": "2028-01-01", "group": "expansion_adult"}
+    facts = _magi_engaged(enrollment=enrolled)
+    facts["income"]["income"][0]["verification"] = "unverified"
+    facts["renewal"] = {"ann": {"period_end": "2028-01-01", "forms": []}}
+    at = datetime(2027, 12, 1, 15, tzinfo=UTC)
+    return medicaid("magi", facts, JUL_6, date(2028, 1, 1), at), before
+
+
 def _magi_ce_not_assessed() -> Determination:
     """Ann's period in the adult group began in July 2027; September is decided again during it,
     and isn't assessed until renewal."""
@@ -1358,6 +1371,7 @@ MEDICAID_CHANGES: dict[str, Callable[[], tuple[Determination, Change]]] = {
 # A renewal form, with the decision that granted the period it renews (#45).
 MEDICAID_RENEWALS: dict[str, Callable[[], tuple[Determination, Determination]]] = {
     "medicaid-msp-renewal-form": _msp_renewal_form,
+    "medicaid-magi-ce-renewal-form": _magi_ce_renewal_form,
 }
 # The copy an authorized representative gets (#42; 42 CFR 435.923(b)(3)), made-up names.
 REPRESENTATIVE = "Rowan Example, Synthetic Legal Aid"
@@ -1412,7 +1426,7 @@ NAC_MATCHES: dict[str, Callable[[], dict[str, Any]]] = {
 }
 
 
-def as_text(out: NoticeOut | RestorationNoticeOut | NacNoticeOut) -> str:
+def as_text(out: NoticeOut | RestorationNoticeOut | NacNoticeOut | HearingNoticeOut) -> str:
     """The notice as plain text. The statements' sources are left out."""
 
     def lines() -> Iterator[str]:

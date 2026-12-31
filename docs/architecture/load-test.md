@@ -2,7 +2,7 @@
 
 How the system behaves with a State's caseload in it. Rhode Island's own counts aren't used: the
 goal was 300,000 applications, and a page within a second
-([ADR 0013](https://github.com/WordenPond/ri-eligibility/pull/389), proposed).
+([ADR 0013](https://github.com/WordenPond/ri-eligibility/pull/389)).
 
 Code: `api/loadtest/`, `docker-compose.load.yml`. Synthetic data only.
 
@@ -77,7 +77,10 @@ code of #393.
 | 32 | 301,900, before | 16 | 1.41 s | 4.4 s |
 | 32 | 302,000, fixed | 28 | 0.71 s | 3.5 s |
 
-No request failed, but for one decision refused with a 409 (29,400, 32 workers at once).
+No request failed, but for one decision refused with a 409 (29,400, 32 workers at once). The tool
+didn't keep the reason then. It does now, and in a later run with 32 workers (2,700 applications,
+2026-12-29) both refusals among 5,924 requests were `already_being_decided`: two workers had
+picked the same case at the same moment, and only one may decide it.
 
 ### Fixed
 

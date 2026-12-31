@@ -112,6 +112,16 @@ describe('whom it asks what', () => {
     );
     expect(of('refugee', { p1: ['magi'] })).not.toContain('prior_status');
     expect(of('refugee', { p2: ['magi'] })).not.toContain('status_since');
+    // Only yes or no: the API has no "unknown" for it, so "I don't know" would be sent as "no".
+    const draft = one(
+      { p1: ['magi'] },
+      { people: [{ ...ana, citizenship_status: 'refugee' }, luis] },
+    );
+    const military = personQuestions(draft, 'p1', AGES).find(
+      (q) => q.name === 'military_connection',
+    );
+    expect(military?.knowable).toBe(false);
+    expect(military?.optional).toBeFalsy();
   });
 
   it('asks about Medicare, Extra Help and findings for the programs that use them', () => {
@@ -269,6 +279,21 @@ describe('what it sends', () => {
       { ...child, about: { p1: { ssn: '\u2022\u2022\u2022-\u2022\u2022-3456' } } },
     );
     expect(toOneRequest(kept, AGES).people[0]?.ssn).toBe('\u2022\u2022\u2022\u2022\u20223456');
+  });
+
+  it('never sends, or takes as answered, a person who is no longer a choice', () => {
+    const about = { p1: { taxes: 'married_filing_jointly', files_jointly_with: 'p2' } };
+    const joint = one({ p1: ['magi'] }, { ...married, about });
+    expect(toOneRequest(joint, AGES).people[0]).toHaveProperty('files_jointly_with', 'p2');
+    // No longer married on the form: the answer naming the former spouse is gone too.
+    const apart = { ...joint, relationships: [] };
+    expect(toOneRequest(apart, AGES).people[0]).not.toHaveProperty('files_jointly_with');
+    expect(validateAll(apart, AGES)).toContainEqual(
+      expect.objectContaining({
+        id: expect.stringContaining('files_jointly_with'),
+        code: 'required',
+      }),
+    );
   });
 
   it('sends findings, Extra Help, costs, debts and both owners', () => {

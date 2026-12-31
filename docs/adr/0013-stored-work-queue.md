@@ -132,8 +132,7 @@ from the index.** `CLAUDE.md`, `task-queues.md`, and the lines in ADR 0011 and
 Eight open pull requests change this same code (#373 to #377, #379, #385 and #386). The
 work starts after they merge:
 1. The two tables, the triggers and their list, refresh, `rebuild` and `check`. The page still
-   reads live. The project owner let the tables, the triggers and their list begin before those
-   merge (2026-12-28), as they touch none of that code.
+   reads live.
 2. `GET /v1/tasks` and the supervisor's counts read by page from the index, and the page gets
    paging and filters.
 3. The worker container.

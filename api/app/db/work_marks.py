@@ -66,6 +66,9 @@ MARKS: dict[str, tuple[str, ...]] = {
     "hearing_request": _APPLICATION,
     "hearing_schedule": ("hearing:hearing_request_id",),
     "hearing_decision": ("hearing:hearing_request_id",),
+    "hearing_decision_text": ("hearing:hearing_request_id",),
+    "hearing_reopening": ("hearing:hearing_request_id",),
+    "hearing_notice": ("hearing:hearing_request_id",),
 }
 
 _ANCHOR = "only an anchor: what is said of it is evidence, which marks"
@@ -103,6 +106,7 @@ NOT_MARKED: dict[str, str] = {
     "fti.fti_determination": "its determination marks",
     "work_mark": "the queue's own",
     "work_item": "the queue's own",
+    "report_run": "no queue reads it",
 }
 
 

@@ -66,7 +66,7 @@ def _held_property(name: str, public: str) -> Any:
 def about(person_id: uuid.UUID) -> ColumnElement[bool]:
     """Whether a determination is about this person, or has facts about them in it. Who else a
     decision names is looked up by the database's own function, since row-level security keeps
-    the API from using the index on an array (migration 0040)."""
+    the API from using the index on an array (migration 0042)."""
     naming = func.rie_determinations_naming(person_id)
     applied = select(Determination.id).where(Determination.person_id == person_id)
     return Determination.id.in_(union(applied, select(naming)))

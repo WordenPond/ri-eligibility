@@ -49,7 +49,7 @@ What `rie_app` may do:
   the table's own policy.
 
 - **What changed, for the work queue:** `rie_mark_work`, the function of the triggers on every table the
-  queues read, writes `work_mark` with its owner's rights (migration 0041). Nobody may call it, and the
+  queues read, writes `work_mark` with its owner's rights (migration 0043). Nobody may call it, and the
   API may only read what it wrote ([work-queue.md](work-queue.md)).
 
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit

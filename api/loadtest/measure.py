@@ -29,6 +29,12 @@ JWKS_PORT = 9100
 # Cases that weren't moved back, so the figures they are read with were on record at the time.
 FIGURES_FROM = "2026-12-01"
 
+# In pg_stat_statements s, with pg_roles r: what the API asked this database, and no other.
+THE_APIS = (
+    "r.rolname = 'rie_api' "
+    "AND s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
+)
+
 Ask = tuple[str, str, Any]  # method, path, body
 
 
@@ -189,13 +195,17 @@ def _statistics(sql: str) -> tuple[Any, ...]:
 
 
 def _forget() -> None:
-    _statistics("SELECT pg_stat_statements_reset()")
+    _statistics(
+        "SELECT pg_stat_statements_reset(0, oid, 0) FROM pg_database "
+        "WHERE datname = current_database()"
+    )
 
 
 def _give_up() -> None:
     """Ends what the API is still doing for a request nobody waits for any more."""
     _statistics(
-        "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename = 'rie_api'"
+        "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
+        "WHERE usename = 'rie_api' AND datname = current_database()"
     )
     time.sleep(2)
 
@@ -203,9 +213,10 @@ def _give_up() -> None:
 def _slowest_statements() -> list[list[Any]]:
     with connect() as db:
         rows = db.execute(
-            "SELECT calls, round(total_exec_time)::float, left(regexp_replace(query, '\\s+', ' ', "
+            "SELECT calls, round(total_exec_time)::float, "  # noqa: S608
+            "left(regexp_replace(query, '\\s+', ' ', "
             "'g'), 220) FROM pg_stat_statements s JOIN pg_roles r ON r.oid = s.userid "
-            "WHERE r.rolname = 'rie_api' ORDER BY total_exec_time DESC LIMIT 3"
+            f"WHERE {THE_APIS} ORDER BY total_exec_time DESC LIMIT 3"
         ).fetchall()
     return [list(r) for r in rows]
 
@@ -235,9 +246,10 @@ def one_at_a_time(
                 result.problem = f"{response.status_code} {response.text[:160]}"
                 break
         calls, spent = _statistics(
-            "SELECT coalesce(sum(calls), 0)::float, coalesce(sum(total_exec_time), 0)::float "
+            "SELECT coalesce(sum(calls), 0)::float, "  # noqa: S608
+            "coalesce(sum(total_exec_time), 0)::float "
             "FROM pg_stat_statements s JOIN pg_roles r ON r.oid = s.userid "
-            "WHERE r.rolname = 'rie_api'"
+            f"WHERE {THE_APIS}"
         )
         n = len(result.times)
         result.statements, result.in_database = calls / n, spent / n / 1000
@@ -260,6 +272,17 @@ def line(r: Result) -> str:
     )
 
 
+def answered(response: httpx.Response) -> str:
+    """The status, and for a refusal the reason the API gives with it."""
+    status = str(response.status_code)
+    if response.status_code < 300:
+        return status
+    try:
+        return f"{status} {response.json()['detail'][0]['type']}"
+    except (ValueError, KeyError, IndexError, TypeError):
+        return status
+
+
 def together(
     url: str, headers: dict[str, dict[str, str]], workers: int, seconds: float
 ) -> dict[str, Any]:
@@ -278,9 +301,7 @@ def together(
                 method, path, body = pages[name].ask(sample)
                 start = time.perf_counter()
                 try:
-                    status = str(
-                        client.request(method, path, json=body, headers=headers[W]).status_code
-                    )
+                    status = answered(client.request(method, path, json=body, headers=headers[W]))
                 except httpx.TransportError as exc:
                     status = type(exc).__name__
                 took = time.perf_counter() - start

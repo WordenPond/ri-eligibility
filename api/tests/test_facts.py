@@ -29,6 +29,9 @@ from app.services.evidence import Provenance
 from app.services.facts import PersonFactService, RegistryDriftError, sync_registry
 from tests.db_helpers import RegisterFacts
 
+# Tests of the registry and its store: they start empty, not with the seed (tests/conftest.py).
+pytestmark = pytest.mark.usefixtures("empty_stores")
+
 SELF = Provenance(source=EvidenceSource.SELF_ATTESTED)
 START = date(2026, 1, 1)
 MID = date(2026, 6, 1)

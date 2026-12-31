@@ -69,9 +69,11 @@ def test_the_records_merged_into_one_are_found_by_an_index(
     assert "ix_person_merged_into_person_id" in plans
 
 
-def test_a_page_of_applications_is_read_in_order(db_session: Session) -> None:
+@pytest.mark.parametrize("oldest_first", [False, True])
+def test_a_page_of_applications_is_read_in_order(db_session: Session, oldest_first: bool) -> None:
     service = SnapApplicationService(db_session)
-    plans = _plans(db_session, lambda: service.list_applications(SnapApplicationListIn()))
+    how = SnapApplicationListIn(oldest_first=oldest_first)
+    plans = _plans(db_session, lambda: service.list_applications(how))
     assert "ix_application_program_date" in plans
     assert "Seq Scan on application" not in plans
 
@@ -95,7 +97,7 @@ def test_decisions_naming_someone_give_ids_in_scope_only(
     setup: tuple[DeterminationService, uuid.UUID],
 ) -> None:
     """The function runs with its owner's rights, past row-level security, so it has to check the
-    context and the scope itself (migration 0040)."""
+    context and the scope itself (migration 0042)."""
     service, applicant = setup
     session = service.session
     secdef, config, public = session.execute(

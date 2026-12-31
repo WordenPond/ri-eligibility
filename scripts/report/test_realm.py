@@ -119,10 +119,13 @@ def test_codes_are_rfc_6238(at: int, expected: str) -> None:
 
 
 def test_an_app_gets_the_secret_in_base32() -> None:
-    assert totp.uri("12345678901234567890", "worker1") == (
-        "otpauth://totp/ri-eligibility:worker1"
-        "?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # gitleaks:allow (RFC 6238's test key)
-        "&issuer=ri-eligibility&digits=6&period=30"
+    assert (
+        totp.uri("12345678901234567890", "worker1")
+        == (
+            "otpauth://totp/ri-eligibility:worker1"
+            "?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # gitleaks:allow (RFC 6238's test key)
+            "&issuer=ri-eligibility&digits=6&period=30"
+        )
     )
 
 
@@ -156,3 +159,18 @@ def test_tokens_say_how_the_user_signed_in() -> None:
     assert method("password and second factor", "auth-username-password-form") == "pwd"
     assert method("use a second factor", "webauthn-authenticator") == "hwk"
     assert method("use a second factor", "auth-otp-form") == "otp"
+
+
+def test_the_methods_last_as_long_as_the_session() -> None:
+    """Keycloak leaves a method out of a token once it is older than this, and counts from 0
+    when it isn't set: a token issued a second after the code, and every refreshed one, then
+    names no second factor and the API refuses it (#290)."""
+    named = [
+        c["config"]
+        for c in REALM["authenticatorConfig"]
+        if "default.reference.value" in c["config"]
+    ]
+    assert len(named) == 3
+    assert {c["default.reference.maxAge"] for c in named} == {
+        str(REALM["ssoSessionMaxLifespan"])
+    }

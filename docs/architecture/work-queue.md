@@ -6,7 +6,7 @@ is the ground for reading them a page at a time: a stored index of what **may** 
 that say whose records changed. **Nothing reads or fills the index yet:** `GET /v1/tasks` still works
 out everything live.
 
-Code: `app/db/work_marks.py` (which tables mark), `app/models/work.py`, migration 0041. Tests:
+Code: `app/db/work_marks.py` (which tables mark), `app/models/work.py`, migration 0043. Tests:
 `tests/test_work_marks.py`.
 
 ## Two tables

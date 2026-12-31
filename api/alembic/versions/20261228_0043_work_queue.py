@@ -8,8 +8,8 @@ makes the change, so a change is never saved without one. Nothing reads or fills
 ``rie_mark_work`` runs with its owner's rights: an applicant's own request has to leave a mark too,
 and may not see all that says whose it is. It returns nothing, and only the triggers call it.
 
-Revision ID: 0041
-Revises: 0040
+Revision ID: 0043
+Revises: 0042
 """
 
 from collections.abc import Sequence
@@ -21,8 +21,8 @@ from alembic import op
 from app.db.privileges import APP_ROLE, READ_ONLY, grant_ddl, revoke_ddl
 from app.db.work_marks import mark_ddl, unmark_ddl
 
-revision: str = "0041"
-down_revision: str | None = "0040"
+revision: str = "0043"
+down_revision: str | None = "0042"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -75,6 +75,9 @@ MARKS: dict[str, tuple[str, ...]] = {
     "hearing_request": _APPLICATION,
     "hearing_schedule": ("hearing:hearing_request_id",),
     "hearing_decision": ("hearing:hearing_request_id",),
+    "hearing_decision_text": ("hearing:hearing_request_id",),
+    "hearing_reopening": ("hearing:hearing_request_id",),
+    "hearing_notice": ("hearing:hearing_request_id",),
 }
 
 MARK_WORK = """
