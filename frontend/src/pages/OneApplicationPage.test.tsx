@@ -143,7 +143,10 @@ describe('one application for several programs', () => {
     await answer(/only for immunosuppressive/, 'No', ana);
     await select('Found disabled by', 'Social Security (SSA)', ana);
     await answer(/applied for Extra Help/, 'No', ana);
-    await answer(/veteran or on active duty/, "I don't know", partner);
+    // Only yes or no: "I don't know" would be sent as "no" (the API keeps no unknown for it).
+    const military = partner.getByRole('radiogroup', { name: /veteran or on active duty/ });
+    expect(within(military).queryByRole('radio', { name: "I don't know" })).toBeNull();
+    await answer(/veteran or on active duty/, 'No', partner);
     await userEvent.type(partner.getByLabelText('When is the baby due?'), '2027-02-03');
     await select('How many babies are expected?', '2', partner);
     await select(/expect to file a tax return/, "I don't know", partner);
@@ -206,6 +209,7 @@ describe('one application for several programs', () => {
         },
         {
           applying_for: ['magi'],
+          military_connection: false,
           pregnancy: { due_date: '2027-02-03', expected: 2 },
           disability_questions: { walking: true },
         },
@@ -220,9 +224,9 @@ describe('one application for several programs', () => {
     expect(main).not.toHaveTextContent('Prueba');
     expect(main).toHaveTextContent("Self-employment: the program can't count this kind yet.");
     expect(main).toHaveTextContent(/Vehicle: the program can't count something owned with anyone/);
-    expect(main).toHaveTextContent('There is no page to decide this one yet. Keep its number.');
     const links = screen.getAllByRole('link', { name: /^Open this application/ });
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      `/magi/applications/${id(1)}`,
       `/msp/applications/${id(2)}`,
       `/ead/applications/${id(3)}`,
     ]);
@@ -288,7 +292,6 @@ describe('one application for several programs', () => {
     });
     // An assister files, and decides nothing.
     expect(screen.queryByRole('link', { name: /^Open this application/ })).toBeNull();
-    expect(screen.queryByText(/no page to decide/)).toBeNull();
     // What the page says is true: the numbers are still here after going elsewhere and back.
     expect(screen.getByRole('main')).toHaveTextContent(/stay on this page only until you enter/);
     await userEvent.click(screen.getByRole('link', { name: 'New SNAP application' }));

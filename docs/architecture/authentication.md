@@ -34,7 +34,11 @@ Issue #18; decision in [ADR 0007](../adr/0007-identity-and-authorization.md). Co
   redirect, and the library removes it once sign-in completes. After a reload the app shows as
   signed out; "Sign in" then completes without a password while the provider's session lives.
 - **Idle lock:** 15 minutes without mouse, keyboard, touch or scroll activity signs the user out
-  of the app and shows a notice (AC-11). The provider's own 15-minute idle session backs this up.
+  and shows a notice (AC-11). It ends the provider's session too, like **Sign out**: silent
+  renewal keeps that session alive while the tab is open, so forgetting the token in the page
+  alone would let anyone at the desk sign straight back in without a password or second factor.
+  The notice survives the trip to the provider as a flag in this tab's sessionStorage, never a
+  token. If the provider can't be reached, the page still forgets the token.
 - **Sign out** ends the provider session too: the next sign-in asks for the password again.
 - **Calls:** API calls carry `Authorization: Bearer <access token>`. `GET /v1/me` drives the
   "My account" page.
@@ -70,7 +74,8 @@ properties (for example, no people's data for policy admins and auditors).
 | `GET /v1/audit/people/{person_id}/access-history` | audit:read (this read is itself audited) |
 | `GET /v1/supervisor/worker-activity` | worker_activity:read (counts only; audited against the staff shown, see [worker-activity.md](worker-activity.md)) |
 | `GET /v1/supervisor/worker-activity/{staff_id}/events` | worker_activity:read (one worker's actions; a disclosure about the people in them) |
-| `GET /v1/reports/caseload`, `…/compliance`, `…/fns-366b`, `…/performance-indicators`, `…/eligibility-processing` | report:run (totals only; each read is one audit event with nobody in it, for the purpose `reporting`; see [reports.md](reports.md)) |
+| `GET /v1/reports/caseload`, `…/compliance`, `…/fns-366b`, `…/performance-indicators`, `…/eligibility-processing`, `…/eligibility-processing-update` | report:run (totals only; each read is one audit event with nobody in it, for the purpose `reporting`; see [reports.md](reports.md)) |
+| `POST` and `GET /v1/reports/runs`, `GET …/runs/{id}`, `…/runs/{id}/worksheet` | report:run (federal reports kept as they were run; totals only, audited as above; see [reports.md](reports.md#reports-run-to-be-submitted)) |
 | `POST /v1/snap/applications` | person:write (see [snap-application.md](snap-application.md)) |
 | `GET /v1/snap/applications/{id}` | person:read (every row shown is audited) |
 | `POST /v1/snap/applications/{id}/determine` | determination:create (see [snap-determination.md](snap-determination.md)) |

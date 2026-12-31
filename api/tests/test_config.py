@@ -59,6 +59,9 @@ CONTACTS = dict.fromkeys(
         "notice_office_address",
         "notice_legal_aid_name",
         "notice_legal_aid_phone",
+        "notice_hearing_office_name",
+        "notice_hearing_office_phone",
+        "notice_hearing_office_address",
     ),
     "from the deployment",
 )
@@ -103,6 +106,18 @@ def test_demo_mode_has_to_be_turned_on_and_never_runs_in_production(
         Settings(_env_file=None)  # type: ignore[call-arg]
     monkeypatch.setenv("ENVIRONMENT", "staging")
     assert Settings(_env_file=None).demo_mode  # type: ignore[call-arg]
+
+
+def test_the_policyengine_oracle_has_to_be_turned_on_and_never_runs_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _production(monkeypatch)
+    assert Settings(_env_file=None).policyengine_oracle is False  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICYENGINE_ORACLE", "true")
+    with pytest.raises(ValidationError, match="POLICYENGINE_ORACLE must be false in production"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    assert Settings(_env_file=None).policyengine_oracle  # type: ignore[call-arg]
 
 
 def test_production_api_must_not_connect_as_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:

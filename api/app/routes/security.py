@@ -50,6 +50,7 @@ bearer = HTTPBearer(auto_error=False)
 PERMISSION_MARKER = "__rie_permission__"
 PURPOSE_HEADER = "X-Purpose-Of-Use"
 REASON_HEADER = "X-Access-Reason"
+MAX_REASON_CHARS = 500
 
 
 def _unauthenticated() -> HTTPException:
@@ -135,12 +136,17 @@ def authorize(permission: Permission) -> Callable[..., Awaitable[Principal]]:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, detail="Unknown purpose of use"
             ) from exc
+        # Only break-the-glass access states a reason; on any other purpose the header is ignored,
+        # so free text never rides along on ordinary audit events.
+        reason = request.headers.get(REASON_HEADER) if purpose is Purpose.BREAK_THE_GLASS else None
+        if reason is not None and len(reason) > MAX_REASON_CHARS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="The access reason is too long")
         try:
             ctx = AuditContext(
                 principal.subject,
                 ActorType.USER,
                 purpose,
-                reason=request.headers.get(REASON_HEADER),
+                reason=reason,
                 # FTI is visible only to permitted roles, and only for permitted purposes.
                 fti_access=principal.can(Permission.FTI_READ) and purpose in FTI_PURPOSES,
                 # Whose records it may see, enforced by row-level security (#20).

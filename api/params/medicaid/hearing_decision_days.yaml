@@ -4,8 +4,9 @@ description: >-
   flagged as expedited. The regulation counts the expedited track in working days; everything else
   in this system counts in calendar days, so expedited due dates need their own, separate
   computation (business days, skipping Saturdays and Sundays; federal holidays are not modeled).
-  Nothing in the sources found defines when a hearing must be treated as expedited: a worker sets
-  the flag by hand.
+  A hearing is expedited when the time an ordinary one takes could jeopardize the person's life,
+  health or ability to attain, maintain or regain maximum function (42 CFR 431.224(a);
+  210-RICR-10-05-2 section 2.4.3(A)): a worker sets the flag by hand.
 unit: days
 values:
   - effective: 2026-12-11

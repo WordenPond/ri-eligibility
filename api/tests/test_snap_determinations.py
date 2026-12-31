@@ -38,7 +38,7 @@ from app.rules.programs.snap.eligibility import PLACES, SnapEligibilityFacts, Ss
 from app.rules.programs.snap.facts import FACTS
 from app.services import person as person_module
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService, sync_registry
+from app.services.facts import PersonFactService
 from app.services.financial import FinancialEvidence
 from app.services.household import AddressIn, HouseholdGraph
 from app.services.parameters import load_parameters
@@ -82,14 +82,12 @@ def _household(ref: str) -> dict[str, Any]:
 
 @pytest.fixture
 def registered(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture
 def reviewed(owner_session: Session, registered: None) -> None:
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 class Family:

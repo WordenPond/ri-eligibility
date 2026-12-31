@@ -1,5 +1,4 @@
-/** Applications and decisions of the programs counted by the SSI method, as the API returns them:
- * Medicare Savings Programs and Medicaid for elders and adults with disabilities. Synthetic. */
+/** Medicaid applications and decisions, as the API returns them. Synthetic. */
 import type { Determination, Outcome, TraceStep } from '../lib/determinations';
 import type {
   SsiApplication,
@@ -241,4 +240,85 @@ export const LTSS_DENIED = ltssDecision(
   'fail',
   { reason_codes: ['LTSS-IN-PENALTY'] },
   { countable_income: '1500.00', penalty_end: '2027-03-11' },
+);
+
+// -- MAGI Medicaid -------------------------------------------------------------------------------
+
+export const MAGI_APPLICATION_ID = uuid(601);
+export const MAGI_DECISION = uuid(621);
+export const NICO = uuid(613);
+
+/** Rosa applies for herself and her son Nico; Tomás doesn't apply. */
+export const MAGI_APPLICATION: SsiApplication = {
+  ...MSP_APPLICATION,
+  application_id: MAGI_APPLICATION_ID,
+  people: [
+    ...MSP_APPLICATION.people,
+    { person_id: NICO, ref: 'nico', given_name: 'Nico', family_name: 'Prueba', applying: true },
+  ],
+};
+
+const MAGI_LAW = { source: '42 CFR 435.603', url: 'https://example.org/cfr' };
+
+export const magiDecision = (
+  outcome: Outcome,
+  more: Partial<Determination> = {},
+  values: SsiValues = {},
+  children: TraceStep[] = [],
+): Determination => ({
+  ...mspDecision(outcome),
+  determination_id: MAGI_DECISION,
+  application_id: MAGI_APPLICATION_ID,
+  program: 'magi_medicaid',
+  rule_id: 'magi.application',
+  values,
+  trace: step('MAGI application', outcome, {
+    rule: { id: 'magi.application', version: 2, on: '2027-07-01', citation: MAGI_LAW },
+    children,
+  }),
+  ...more,
+});
+
+export const MAGI_APPROVED = magiDecision(
+  'pass',
+  {},
+  {
+    coverage_group: 'expansion_adult',
+    eligible_groups: ['expansion_adult'],
+    reasonable_opportunity_ends: '2027-02-06',
+    period_end: '2027-11-01',
+  },
+);
+
+/** Denied after the days to answer the notice, with one month assessed: 20 hours of work. */
+export const MAGI_NOT_ENGAGED = magiDecision(
+  'fail',
+  {
+    reason_codes: ['MAGI-CE-NOT-MET'],
+    dates: { application_date: '2027-07-06', benefit_month: '2027-07-01' },
+  },
+  {
+    coverage_group: 'expansion_adult',
+    community_engagement: 'not_shown',
+    community_engagement_months: ['2027-06-01'],
+    community_engagement_due: '2027-08-15',
+  },
+  [
+    step('Month 2027-06', 'fail', {
+      children: [
+        step('hours_of_engagement', 'fail', {
+          detail: '20 >= 80',
+          inputs: [input('hours[2027-06]', '20'), input('hours_needed[2027-06]', '80')],
+        }),
+      ],
+    }),
+    step('within_days_to_answer', 'fail', {
+      reason_code: 'MAGI-CE-NOT-MET',
+      detail: '2027-08-20 <= 2027-08-15',
+      inputs: [
+        input('decision_date', '2027-08-20'),
+        input('community_engagement_due', '2027-08-15'),
+      ],
+    }),
+  ],
 );

@@ -18,9 +18,16 @@ person who isn't on record.
 `GET /v1/people/{person_id}` gives:
 
 - **their legal name today**, or nulls if none is on record;
+- **the death on record** (`death`), on any record merged into theirs: the day, who reported it and
+  whether it is confirmed ([death.md](death.md)); null if none is;
+- **whether a Medicare number is on record** (`medicare_number`): `verified`, `unverified` or null.
+  Never the number ([tmsis.md](tmsis.md#the-medicare-number));
+- **what is to be renewed** (`renewals`), the soonest first: the last day of the period and the latest
+  application of the case ([case.md](case.md#what-is-still-to-be-renewed)). A SNAP household's is on
+  the applicant's page;
 - **applications** they are on, as the applicant, as someone listed, or as someone who joined a
   SNAP household later. Newest first. `kind` names the worker's pages that show it (`snap`,
-  `msp`, `ead`, `ltss`). EAD and LTSS share a program, so as in their lists the kind is told by
+  `msp`, `ead`, `ltss`, `magi`). EAD and LTSS share a program, so as in their lists the kind is told by
   the answers the applicant has on record; when it can't be told, `kind` is null and no page is
   offered;
 - **coverage**: the eligibility segments on record now, latest first. A period runs from `start`
@@ -43,19 +50,26 @@ actor id, never a name). It covers:
   - not who lives or eats with whom. That is said of a household on an application, and that
     application's history shows it;
 - the records of the Medicaid applications that SNAP has none of (`MEDICAID_ONLY`): Medicare
-  parts (`medicare`), the level of care (`level-of-care`) and assets given away or sold
-  (`asset-transfer`).
+  parts (`medicare`), the level of care (`level-of-care`), assets given away or sold
+  (`asset-transfer`), and work and community engagement: what someone did in a month
+  (`community-engagement`) and what excludes them (`community-engagement-exclusion`);
+- a death (`death`), also one taken back, with what showed that it was wrong.
 
 Not shown: what an application answered about itself (`msp_answers`, `ead_answers`,
 `ltss_answers`: whether someone applies, the setting of care). Those are answers to one
 application, shown on its pages. Nothing from the IRS is ever shown.
+
+Someone's own records (`GET /v1/me/people/{id}`, [account-links.md](account-links.md)) have the name,
+applications, coverage and decisions only: a death can be someone else's report that nobody confirmed.
 
 Every read is audited: one disclosure event per table, naming the rows and the columns shown,
 never a value.
 
 ## The page
 
-`/people/:personId` shows the four parts in that order. A decision made in DEMO MODE carries the
+`/people/:personId` shows the parts in that order. A worker who may record evidence can record the
+Medicare number there (`MedicareNumberPanel.tsx`) and, who may also decide, a death or that it was
+reported in error (`DeathPanel.tsx`), with links to what was decided because of it. A decision made in DEMO MODE carries the
 `DEMO` label. Each record lists its versions, oldest first, in the same words as the SNAP answer
 pages. Someone else named in a record (a spouse, a co-owner) is "another person" here: their own
 case view names them. The page is linked beside each person on the SNAP and SSI-method decide

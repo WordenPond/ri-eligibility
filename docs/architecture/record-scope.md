@@ -68,7 +68,8 @@ no more than they must:
   who gives an address already on record links to it by its id, and sees nothing about who else
   lives there (`HouseholdGraph.address`).
 - **`rie_access_history`** (who accessed my record) gives nothing about a person outside the
-  scope.
+  scope. Nor does **`rie_determinations_naming`** (which decisions name this person), which gives
+  ids only.
 
 ## Rules for new tables
 

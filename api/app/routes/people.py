@@ -16,7 +16,7 @@ from app.db.session import get_db
 from app.routes.msp_applications import DETERMINATION_LIST_FIELDS, SEGMENT_FIELDS, disclosed
 from app.routes.security import authorize
 from app.routes.snap_answers import disclose
-from app.schemas.person_case import CaseHistoryOut, CaseOut
+from app.schemas.person_case import CaseHistoryOut, StaffCaseOut
 from app.services.person_case import PersonCase, PersonHistory, PersonNotFoundError
 
 router = APIRouter(prefix="/v1/people/{person_id}", tags=["people"])
@@ -24,6 +24,9 @@ router = APIRouter(prefix="/v1/people/{person_id}", tags=["people"])
 # What the case shows from each table (column names only), for the audit log.
 CASE_DISCLOSED_FIELDS = {
     "person_name": ("given_name", "family_name"),
+    "person_fact": ("fact_type_code", "attributes"),  # a death
+    "person_identifier": ("id_type",),  # that there is a Medicare number, and nothing of it
+    "eligibility_case": ("program", "case_head_person_id", "renewal_due_date"),
     "application": ("program", "application_date", "applicant_person_id", "status"),
     "eligibility_segment": (*SEGMENT_FIELDS, "program", "ended_by_determination_id"),
     "determination": (*DETERMINATION_LIST_FIELDS, "program", "rule_id", "application_id"),
@@ -39,12 +42,13 @@ async def read_case(
     person_id: uuid.UUID,
     _: Annotated[Principal, Depends(authorize(Permission.DETERMINATION_READ))],
     session: Annotated[Session, Depends(get_db)],
-) -> CaseOut:
-    """Their name, the applications they are on, their coverage and every decision about them."""
+) -> StaffCaseOut:
+    """Their name, whether they died or have a Medicare number on record, the applications they
+    are on, their coverage, what is to be renewed and every decision about them."""
 
-    def run() -> CaseOut:
+    def run() -> StaffCaseOut:
         try:
-            found = PersonCase(session, person_id).read()
+            found = PersonCase(session, person_id).for_staff()
         except PersonNotFoundError:
             raise _not_found() from None
         disclosed(session, found.rows, CASE_DISCLOSED_FIELDS)

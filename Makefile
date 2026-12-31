@@ -1,8 +1,11 @@
-.PHONY: help tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
+.PHONY: help load-test load-test-clean tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
-	report report-test words e2e e2e-dev e2e-check demo demo-dev deploy-env
+	report report-test words oracle e2e e2e-dev e2e-check demo demo-dev deploy-env
 
 COMPOSE := docker compose
+LOAD := docker compose -f docker-compose.load.yml
+CASES ?= 30000
+AUDITED ?= 15000
 API := $(COMPOSE) exec -T api
 TEST_DB := postgresql://rie_api:rie_api_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
 TEST_OWNER_DB := postgresql://rie:rie_local_dev@db:5432/rie_test  # gitleaks:allow (dev-only)
@@ -50,6 +53,12 @@ test:      ## Backend tests + migration round trip + >=95% coverage gate
 
 golden:    ## Run the golden policy cases (api/golden/) and print each result
 	$(API) python -m app.golden run
+
+oracle:    ## Compare the golden cases with PolicyEngine-US in its own container (#26), report in build/
+	$(COMPOSE) --profile oracle up -d --wait policyengine
+	mkdir -p build
+	$(COMPOSE) run --rm --no-deps -e POLICYENGINE_ORACLE=true api python -m app.oracle > build/policyengine-oracle.md
+	@cat build/policyengine-oracle.md
 
 snap-words: ## Regenerate the page-token lists of the SNAP and SSI-method pages the bilingual words tests check (#135, #254)
 	$(COMPOSE) run --rm --no-deps -T api python -m app.rules.programs.snap.vocabulary \
@@ -188,6 +197,20 @@ deploy-logs: deploy-env ## Follow logs of the local deployment
 
 undeploy-local: deploy-env ## Stop the local deployment (keeps its database)
 	$(DEPLOY) down
+
+load-test: ## Fill a throwaway database with CASES synthetic households and measure every page (docs/architecture/load-test.md)
+	mkdir -p .load
+	$(LOAD) build -q api tool
+	$(LOAD) up -d --wait db
+	$(LOAD) run --rm --entrypoint sh tool -c "alembic upgrade head && python -m app.db.roles && python -m app.facts sync"
+	$(LOAD) run --rm tool examples
+	$(LOAD) run --rm tool empty
+	$(LOAD) run --rm tool copy 0 $(CASES) --audited $(AUDITED)
+	$(LOAD) up -d api
+	$(LOAD) run --rm --use-aliases tool measure
+
+load-test-clean: ## Remove the load test's containers and database
+	$(LOAD) down -v
 
 reset-local: deploy-env ## Stop the local deployment and DELETE its database volume
 	$(DEPLOY) down -v

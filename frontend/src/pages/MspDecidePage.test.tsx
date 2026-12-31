@@ -160,6 +160,18 @@ describe('deciding a Medicare Savings Program application', () => {
     expect(posts()[0]?.body).toEqual({ month: '2027-11-01', received_on: '2028-01-20' });
   });
 
+  it('says why a renewal form received after today was refused', async () => {
+    stub({ post: () => respond(422, { detail: [{ type: 'invalid_date' }] }) });
+    renderApp(`${PATH}?month=2027-11-01`);
+    await shown('Rosa Prueba (applicant)');
+    await userEvent.type(
+      screen.getByLabelText('Renewal form received on (optional)'),
+      '2999-01-20',
+    );
+    await decide();
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be after today');
+  });
+
   it('ignores a month from the URL the dropdown does not offer', async () => {
     const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
     renderApp(`${PATH}?month=2099-01-01`);
@@ -229,11 +241,23 @@ describe('deciding a Medicare Savings Program application', () => {
 
 describe('the months that can be picked', () => {
   it('are a year either side of the month of application, without it', () => {
-    const months = monthsAround('2026-11-04');
+    const months = monthsAround('msp', '2026-11-04', '2026-11-20');
     expect(months).toHaveLength(24);
     expect(months[0]).toBe('2025-11-01');
     expect(months.at(-1)).toBe('2027-11-01');
     expect(months).not.toContain('2026-11-01');
     expect(months).toContain('2026-12-01');
+  });
+
+  it('reach a year past today, so a later renewal can be decided', () => {
+    const months = monthsAround('msp', '2026-11-04', '2028-02-10');
+    expect(months[0]).toBe('2025-11-01');
+    expect(months.at(-1)).toBe('2029-02-01');
+  });
+
+  it('have none before a MAGI application, which asks about none', () => {
+    const months = monthsAround('magi', '2026-11-04', '2026-11-20');
+    expect(months).toHaveLength(12);
+    expect(months[0]).toBe('2026-12-01');
   });
 });

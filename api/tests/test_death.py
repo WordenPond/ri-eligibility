@@ -10,14 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.temporal import EvidenceSource
-from app.facts import REGISTRY
 from app.models.facts import PersonFact
 from app.models.person import SexAtBirth
 from app.services.deaths import CODE
 from app.services.evidence import Provenance
 from app.services.person import DemographicsIn, NameIn, PersonService
 from tests.auth_helpers import bearer
-from tests.db_helpers import RegisterFacts
 from tests.test_msp_applications import Mint, worker  # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.db
@@ -25,11 +23,6 @@ pytestmark = pytest.mark.db
 SELF = Provenance(source=EvidenceSource.SELF_ATTESTED)
 BORN = date(1940, 6, 1)
 DIED = date(2026, 3, 14)
-
-
-@pytest.fixture(autouse=True)
-def _facts(register_facts: RegisterFacts) -> None:
-    register_facts(REGISTRY)
 
 
 def _person(session: Session) -> uuid.UUID:

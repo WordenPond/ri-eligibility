@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app import nac as cli
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource
-from app.facts import REGISTRY
 from app.models.person import IdentifierType, SexAtBirth
 from app.services.audit import default_audit_log
 from app.services.determinations import DeterminationService
@@ -24,7 +23,6 @@ from app.services.nac import (
     SyntheticNac,
 )
 from app.services.person import DemographicsIn, NameIn, PersonService
-from tests.db_helpers import RegisterFacts
 from tests.test_determinations import _determine, setup  # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.db
@@ -36,11 +34,6 @@ MARCH, APRIL = date(2026, 3, 1), date(2026, 4, 1)
 BORN = date(1990, 5, 1)
 
 Setup = tuple[DeterminationService, uuid.UUID]
-
-
-@pytest.fixture(autouse=True)
-def _facts(register_facts: RegisterFacts) -> None:
-    register_facts(REGISTRY)
 
 
 def _person(session: Session, given: str, ssn: str | None) -> uuid.UUID:

@@ -7,7 +7,7 @@ The policy figures are loaded as if a person had reviewed them, in the test data
 import logging
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import pytest
@@ -17,13 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.status import ImmigrationStatus, ImmigrationStatusFact
 from app.notices.snap import RHODE_ISLAND
 from app.services import magi_status
-from app.services.facts import current_attributes, sync_registry
-from app.services.parameters import load_parameters
+from app.services.facts import current_attributes
 from app.services.status_data import (
     StatusDataRefusedError,
     StatusFound,
@@ -31,7 +29,6 @@ from app.services.status_data import (
     get_status_data_client,
 )
 from tests.auth_helpers import bearer
-from tests.figures import reviewed_figures
 from tests.test_magi_applications import URL, alone, body
 
 pytestmark = pytest.mark.db
@@ -41,10 +38,7 @@ Mint = Callable[..., str]
 
 @pytest.fixture
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture
@@ -276,7 +270,11 @@ def test_after_the_period_a_status_never_proved_is_not_enough_until_documents_pr
 ) -> None:
     created = filed(api, worker, **LPR)
     application, dad = created["application_id"], created["people"][0]["person_id"]
-    asked = datetime.now(UTC) - timedelta(days=96)
+    # A day, not a timestamp: the day of a check is the day in Rhode Island, never UTC (so this
+    # doesn't land on the wrong side of a day boundary depending on what UTC hour the suite runs
+    # at). Noon keeps the mocked moment clear of any day-rollover or DST edge.
+    checked_day = datetime.now(RHODE_ISLAND).date() - timedelta(days=96)
+    asked = datetime.combine(checked_day, time(12), RHODE_ISLAND)
 
     class Then(datetime):
         @classmethod

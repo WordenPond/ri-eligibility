@@ -13,7 +13,8 @@ export type Failure = 'signedOut' | 'forbidden' | 'rejected' | 'conflict' | 'too
 /** Why saving to finish later failed (#42), as a key under `intake.saveFailure`. `stale`: someone
  * saved it since it was opened; `gone`: it was filed or thrown away since; `another`: an applicant
  * has another application saved, and may keep one at a time. */
-export type SaveFailure = 'stale' | 'gone' | 'another' | 'signedOut' | 'forbidden' | 'unknown';
+export type SaveFailure =
+  'stale' | 'gone' | 'another' | 'masked' | 'signedOut' | 'forbidden' | 'unknown';
 
 /** Which form's state: the SNAP application or the one for several programs, as staff enter
  * them, or the one for several programs as an applicant fills it in and signs it themself. */
