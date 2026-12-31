@@ -64,7 +64,8 @@ async function request<T>(
   const resp = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { Accept: 'application/json', ...auth, ...init.headers },
-    credentials: 'include',
+    // The API is authorized by the bearer token alone: never send the origin's cookies with it.
+    credentials: 'omit',
   });
   if (!resp.ok) {
     if (asksForSecondFactor(resp)) secondFactorListener?.();

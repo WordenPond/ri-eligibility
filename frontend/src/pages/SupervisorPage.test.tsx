@@ -67,6 +67,7 @@ const ACTIVITY: WorkerActivity = {
     { queue: 'renewals', count: 1, oldest: '2027-01-01' },
     { queue: 'restorations', count: 0, oldest: null },
     { queue: 'reminders', count: 0, oldest: null },
+    { queue: 'hearings', count: 0, oldest: null },
     { queue: 'unfinished', count: 2, oldest: '2026-11-20' },
   ],
 };
@@ -146,6 +147,7 @@ describe("the supervisor's dashboard", () => {
       'Renewals due (by the day due)1January 1, 2027',
       'Months to restore (by the day decided)0Nothing waiting',
       'Reminder letters to send (by the day due)0Nothing waiting',
+      'Hearings (by the day asked for)0Nothing waiting',
       'Unfinished applications (by the day filed, or else saved)2November 20, 2026',
     ]);
     expect(screen.getByRole('link', { name: 'Open the work waiting' })).toHaveAttribute(
@@ -191,11 +193,26 @@ describe("the supervisor's dashboard", () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Those days can't be shown: the first day has to come before the last",
     );
+    // Refused in the browser: the API isn't asked, and what was typed stays to be corrected.
+    expect(screen.getByLabelText('First day')).toHaveValue('2026-01-01');
     expect(asked().filter((url) => url.includes('worker-activity'))).toEqual([
       `/api${ACTIVITY_PATH}`,
       `/api${ACTIVITY_PATH}?since=2026-12-01&until=2026-12-15`,
-      `/api${ACTIVITY_PATH}?since=2026-01-01&until=2026-12-15`,
     ]);
+  });
+
+  it('keeps the form when the API refuses the days in the address', async () => {
+    stubApi({
+      permissions: SUPERVISOR,
+      get: {
+        [`${ACTIVITY_PATH}?since=2026-01-01&until=2026-12-15`]: () =>
+          respond(422, { detail: 'period_too_long' }),
+      },
+    });
+    renderApp('/supervisor?since=2026-01-01&until=2026-12-15');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Those days can't be shown");
+    expect(screen.getByLabelText('First day')).toHaveValue('2026-01-01');
+    expect(screen.getByRole('button', { name: 'Show these days' })).toBeEnabled();
   });
 
   it('is in Spanish too', async () => {

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { Loaded } from '../components/Loaded';
 import {
   endLink,
@@ -70,9 +71,9 @@ function LinkItem({
       {!link.ended_at && (
         <>
           {' '}
-          <Button busy={busy} onClick={onEnd}>
+          <ConfirmButton busy={busy} onConfirm={onEnd}>
             {t('person.access.end')}
-          </Button>
+          </ConfirmButton>
         </>
       )}
     </li>

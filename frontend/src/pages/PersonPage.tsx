@@ -14,6 +14,7 @@ import { TmsisRecords } from '../case/TmsisRecords';
 import { DemoTag } from '../components/Demo';
 import { Loaded } from '../components/Loaded';
 import { Page } from '../components/Page';
+import { AUDIT_READ } from '../lib/accessHistory';
 import { useWords } from '../determination/useWords';
 import { dayBefore, longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import {
@@ -233,6 +234,13 @@ function CaseView({ found, permissions }: { found: StaffCase; permissions: strin
           </>
         )}
       </dl>
+      {permissions.includes(AUDIT_READ) && (
+        <p className="mb-6">
+          <Link to={`/access-history/${found.person_id}`} className="underline">
+            {t('accessHistory.fromPerson')}
+          </Link>
+        </p>
+      )}
       <section className="mb-6">
         <h2 className="mb-2 text-xl font-bold">{t('person.coverage.title')}</h2>
         <CoverageList coverage={found.coverage} />

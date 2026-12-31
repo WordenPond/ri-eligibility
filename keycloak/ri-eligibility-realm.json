@@ -509,19 +509,22 @@
     {
       "alias": "amr: password",
       "config": {
-        "default.reference.value": "pwd"
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
       }
     },
     {
       "alias": "amr: passkey",
       "config": {
-        "default.reference.value": "hwk"
+        "default.reference.value": "hwk",
+        "default.reference.maxAge": "36000"
       }
     },
     {
       "alias": "amr: code",
       "config": {
-        "default.reference.value": "otp"
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
       }
     }
   ]

@@ -20,7 +20,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application
 from app.models.determinations import Determination, EligibilitySegment
 from app.models.financial import Income
@@ -34,7 +33,6 @@ from app.rules.programs.msp.application import MspApplicationFacts
 from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
 from app.services.evidence import EvidenceRepository, Provenance
-from app.services.facts import sync_registry
 from app.services.hearings import HearingService
 from app.services.household import HouseholdGraph
 from app.services.msp_applications import MspApplicationService
@@ -44,7 +42,7 @@ from app.services.person import PersonService
 from app.services.status import StatusEvidence
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
-from tests.figures import draft_figures, reviewed_figures
+from tests.figures import draft_figures
 
 pytestmark = pytest.mark.db
 
@@ -115,14 +113,12 @@ def couple(spouse_applying: bool = True, **changes: Any) -> Body:
 
 @pytest.fixture
 def registered(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture
 def reviewed(owner_session: Session, registered: None) -> None:
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture

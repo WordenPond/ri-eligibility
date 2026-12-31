@@ -77,6 +77,7 @@
     "organizations": "Organizations",
     "magi": "Medicaid for children, parents and adults",
     "reports": "Reports",
+    "accessHistory": "Access history",
     "plans": "Managed care plans"
   },
   "intake": {
@@ -327,7 +328,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "state": "Enter the two letters of the state, such as RI.",
       "zip": "Enter the five digits of the ZIP code.",
       "samePerson": "Choose two different people.",
@@ -340,6 +341,7 @@
       "notAsked": "No program chosen here asks about this person. Choose one for them, say that they are married to and live with someone who applies, or remove them from the application.",
       "statusNeeded": "Someone who asks for Medicaid needs to say their citizenship or status. If they would rather not, they can stay on the application without asking for Medicaid, and the others can still apply.",
       "afterApplication": "Enter a date on or before the date of application. A representative named later is recorded on the person's page.",
+      "bornAfterApplication": "Enter a birth date on or before the date of application.",
       "noPower": "Choose at least one thing they may do.",
       "affirmNeeded": "A provider, staff member or volunteer has to affirm they will keep information confidential (42 CFR 435.923(e)).",
       "approvalNeeded": "Agency staff or a store can act only with an official's written approval that no one else is available (7 CFR 273.2(n)(4)(i)(A)).",
@@ -476,7 +478,8 @@
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
       "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
-      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away.",
+      "masked": "It was not saved: a Social Security number that shows only its last digits was changed in part. Keep it as it was, or type the whole number. What you typed is still here."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -967,7 +970,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "count": "Enter a whole number from 0 to 200.",
       "share": "Enter a percentage above 0 and up to 100, such as 50.",
       "state": "Enter two letters, such as RI.",
@@ -1211,7 +1214,14 @@
       "refused": "Nothing was decided. The system did not accept this request.",
       "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately.",
       "reconsideration_over": "Nothing was decided. The renewal form could be sent only within 90 days after the coverage ended, and nothing shows it came by then. A new application is needed. If it did come in time, give the day it was received.",
-      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today."
+      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today.",
+      "before_new_period": "Nothing was decided. This application renews a certification period that has not ended yet: decide the month after it ends, or a later one.",
+      "same_as_before": "Nothing was decided. An earlier decision already made this same change, and its notice is the one to give.",
+      "parameters_missing": "Nothing was decided. One of the figures this decision needs is not on record for that month.",
+      "income_not_taken": "Nothing was decided. Some income on record can't be counted by this program's rules here yet, so a worker has to decide it.",
+      "resource_not_taken": "Nothing was decided. Something on record is owned together with someone who is not on this application.",
+      "before_application": "Nothing was restored. The application covers only its own month and the months after it.",
+      "not_a_month": "Nothing was done. Give a month by its first day."
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
@@ -1266,7 +1276,8 @@
         "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
         "before_query": "The date resolved cannot be before the match was found.",
         "in_future": "Say when it was resolved, not when it will be.",
-        "error": "The resolution could not be recorded."
+        "error": "The resolution could not be recorded.",
+        "choose": "Choose whether it is the same person first."
       }
     },
     "notice": {
@@ -1411,7 +1422,18 @@
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "would_end_coverage": "There is no notice yet: this decision would end or reduce coverage that was granted, and that waits for Medicaid notices of such a change.",
       "other": "There is no notice of this decision.",
-      "not_a_representative": "Nobody with this designation gets a copy of this notice."
+      "not_a_representative": "Nobody with this designation gets a copy of this notice.",
+      "no_day_set": "There is no notice yet, because no day is set for the hearing.",
+      "place_missing": "There is no notice yet: it has to say where the hearing is, or how it is held. Record the day again, with the place.",
+      "already_decided": "The hearing is over, so there is no day to tell.",
+      "hearing_not_decided": "There is no notice yet, because the hearing is not decided.",
+      "decision_not_written": "There is no notice yet: the hearing officer has not written the decision.",
+      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it.",
+      "not_certified": "There is no notice: the household is not certified today, so no period is ending.",
+      "given_with_approval": "There is no separate notice: a household certified for one or two months was told when its period ends in its approval.",
+      "not_migrant": "There is no reminder letter: only a household certified as migrant or seasonal farmworkers gets one.",
+      "no_missed_interview": "There is no notice: no interview was missed since the last one held, or none is needed.",
+      "uses_federal_tax_information": "There is no printed notice: this decision used federal tax information, which a notice may not repeat."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -1429,6 +1451,8 @@
         "by_mail": "By mail"
       },
       "record": "Record as given",
+      "onLabel": "Day it was given",
+      "recorded": "Recorded as given on {{date}}.",
       "problem": {
         "signedOut": "Your session has ended. Sign in and try again.",
         "forbidden": "You do not have permission to record this.",
@@ -1439,7 +1463,8 @@
         "error": "It could not be recorded. Please try again.",
         "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i)).",
         "beforeMissed": "This notice is given on or after the day of the interview the household missed (7 CFR 273.2(e)(3)).",
-        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e))."
+        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e)).",
+        "givenOn": "Give the day the notice was handed over or mailed: today or earlier."
       }
     },
     "expiration": {
@@ -1479,6 +1504,7 @@
       "submit": "Record the request",
       "recorded": "The hearing request was recorded.",
       "problem": {
+        "missing": "Give the day they asked.",
         "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
         "forbidden": "Your account is not allowed to record this.",
         "notFound": "There is no such decision to appeal.",
@@ -1486,7 +1512,14 @@
         "not_about_person": "The decision is not about this person.",
         "future_date": "The request date cannot be in the future.",
         "error": "This could not be recorded. Please try again."
-      }
+      },
+      "personLabel": "Who asked",
+      "applicant": "The applicant",
+      "dayLabel": "The day they asked",
+      "dayHint": "The day the request reached the agency, not the day you type it: it decides whether benefits go on, and when the hearing is to be decided by.",
+      "goOnLabel": "Keep the benefits going until the hearing is decided?",
+      "goOnHint": "Yes, unless the household said no. They go on only if it asked in time.",
+      "expedited": "Expedited: to be decided within 7 working days"
     },
     "officer": {
       "title": "Fair hearing",
@@ -1522,7 +1555,6 @@
           "no_show": "Dismissed: the household did not appear"
         },
         "redecideMonthLabel": "Month to redecide",
-        "rationaleLabel": "Rationale (optional)",
         "submit": "Record the decision",
         "problem": {
           "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
@@ -1531,15 +1563,124 @@
           "alreadyDecided": "This hearing has already been decided.",
           "redecide_month_required": "A reversal or modification needs the month to redecide.",
           "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
-          "error": "This could not be recorded. Please try again."
+          "error": "This could not be recorded. Please try again.",
+          "written_decision_required": "Fill in every part of the decision in writing.",
+          "reasons_required": "A dismissal needs its reasons.",
+          "withdrawn_how_required": "Say how the household withdrew.",
+          "no_day_set": "No day was set for the hearing.",
+          "not_held_yet": "The hearing's day has not come yet.",
+          "not_told_in_time": "The household, or its representative, was not given the notice of the hearing in time. Set another day.",
+          "parameters_not_reviewed": "Nobody has reviewed how many days of notice the household has, so this can't be recorded yet.",
+          "already_given": "The notice was already given in this language, so its text can't change."
+        },
+        "notTold": "The household was not given the notice of the hearing in time, or not everyone was. Decide only if the hearing was held all the same.",
+        "noShowNotTold": "The household was not given the notice of the hearing in time, or not everyone was, so its request can't be dismissed for not coming. Set another day.",
+        "withdrawn": {
+          "label": "How the household withdrew",
+          "hint": "By word of mouth, it can take that back for some days after it gets the letter.",
+          "orally": "By word of mouth",
+          "written": "In writing"
         }
-      }
+      },
+      "setFor": "Set for",
+      "conferenceAt": "Adjustment conference: {{at}}",
+      "notSet": "No day set yet",
+      "decideBy": "To be decided by",
+      "onHold": "Not known while a delay goes on",
+      "noLimit": "The time limit is not on record",
+      "expedited": "expedited"
     },
     "list": {
       "title": "Hearings on this decision",
       "loading": "Loading the hearings…",
       "error": "The hearings could not be loaded.",
       "asked": "Asked for on {{date}}"
+    },
+    "schedule": {
+      "title": "Set the day",
+      "change": "Change the day",
+      "about": "The latest day recorded is the one that counts. Once it is recorded, give the household the notice of it.",
+      "day": "Day",
+      "time": "Time",
+      "timeHint": "In Rhode Island.",
+      "place": "Where, or how it is held",
+      "conference": "This is an adjustment conference, not the hearing itself",
+      "submit": "Record the day",
+      "saved": "Recorded.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "There is no such hearing.",
+        "already_decided": "This hearing has already been decided.",
+        "missing": "Give the day and the time.",
+        "error": "This could not be recorded. Check the day and the time, and try again.",
+        "less_notice_not_allowed": "Only a SNAP household can ask for less notice."
+      },
+      "placeHint": "The notice can't be given without it: an address, or for one by telephone, the number to call.",
+      "lessNotice": "The household asked for less notice, to have the hearing sooner"
+    },
+    "notices": {
+      "title": "Telling the household",
+      "back": "Back to the hearing",
+      "by": "To be given by {{date}}.",
+      "copies_one": "One representative still has to get a copy.",
+      "copies_other": "{{count}} representatives still have to get a copy.",
+      "scheduled": {
+        "page": "Notice of the hearing",
+        "open": "Notice of the hearing",
+        "given": "The household was told of the day on {{date}}.",
+        "owed": "The household was not told of the day yet.",
+        "late": "The notice was not given to everyone by {{date}}, as the rules ask. Set another day, unless the household agrees to go ahead: if nobody comes, the request can't be dismissed for it."
+      },
+      "decision": {
+        "page": "Notice of how the hearing ended",
+        "open": "Notice of how it ended",
+        "given": "The household was told how it ended on {{date}}.",
+        "owed": "The household was not told how it ended yet.",
+        "late": "The letter was not given to everyone by {{date}}. Give it now."
+      }
+    },
+    "written": {
+      "title": "The decision in writing",
+      "language": "Language it is written in",
+      "about": "The notice quotes this word for word, so write it for the household, in plain words. It is needed in each language the notice is given in, translated by a person. Leave an empty line between paragraphs.",
+      "effect": "What it means for the household",
+      "effectHint": "What happens with its benefits, and from when.",
+      "facts": "Findings of fact",
+      "factsHint": "What you found to be true.",
+      "conclusions": "Reasons",
+      "conclusionsHint": "Why you decide this way: how the rules apply to those facts.",
+      "evidence": "Evidence",
+      "evidenceHint": "The documents and testimony that it rests on.",
+      "regulations": "Rules",
+      "regulationsHint": "The laws and regulations that it applies.",
+      "missing": "It is not written in every language yet. A notice can't be given in a language that is missing.",
+      "add": "Write it in another language, or correct it",
+      "submit": "Record the text"
+    },
+    "reopen": {
+      "day": "The day they asked",
+      "until": "It can until {{date}}.",
+      "reinstated": {
+        "title": "The household wants its hearing after all",
+        "about": "A SNAP household that withdrew by word of mouth can take that back. The days to decide the hearing start again on the day it asked.",
+        "submit": "Record that the hearing goes on",
+        "done": "The household withdrew its request, and took that back on {{date}}."
+      },
+      "good_cause": {
+        "title": "Good cause for not coming",
+        "about": "If the household had good cause, the dismissal is canceled and the hearing needs another day. The time limit does not start again.",
+        "submit": "Cancel the dismissal",
+        "done": "The household had good cause for not coming, as it told on {{date}}. The dismissal was canceled."
+      },
+      "problem": {
+        "missing": "Give the day they asked.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "asked_on_out_of_range": "The day they asked is between the day the hearing ended and today.",
+        "not_over": "The hearing already goes on.",
+        "error": "This could not be recorded. Please try again."
+      }
     }
   },
   "delays": {
@@ -3841,6 +3982,354 @@
         "notFound": "This person, or the death, is no longer on record. Reload the page.",
         "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
+    },
+    "cancel": "Cancel",
+    "renewals": {
+      "title": "Renewals",
+      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
+      "none": "Nothing is due to be renewed.",
+      "due": "{{program}}: renew by {{date}}.",
+      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
+    },
+    "medicareNumber": {
+      "title": "Medicare number",
+      "none": "No Medicare number is on record.",
+      "unverified": "A Medicare number is on record, but not proved.",
+      "verified": "A Medicare number is on record and proved.",
+      "add": "Add the Medicare number",
+      "replace": "Replace the Medicare number",
+      "number": "Medicare number",
+      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
+      "source": "How do you know?",
+      "sources": {
+        "document": "I saw the card, or a letter from Medicare or Social Security",
+        "cms_mma": "The State’s data exchange with Medicare",
+        "self_attested": "The person told us"
+      },
+      "save": "Record the number",
+      "changed": "The number was recorded.",
+      "same": "That number was on record already. Nothing changed.",
+      "problem": {
+        "incomplete": "Enter the number and say how you know it.",
+        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
+        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person is no longer on record. Reload the page.",
+        "error": "The number could not be recorded. Try again."
+      }
+    },
+    "death": {
+      "title": "Death",
+      "none": "No death is on record.",
+      "confirmed": "Died on {{date}}. Confirmed.",
+      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
+      "record": "Record a death",
+      "retract": "The death was reported in error, or a detail is wrong",
+      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
+      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
+      "diedOn": "Day they died",
+      "reportedBy": "Who reported it",
+      "reporters": {
+        "ssa": "Social Security",
+        "vital_records": "Vital records (death certificate)",
+        "facility": "The facility they lived in",
+        "family": "Family",
+        "other": "Someone else"
+      },
+      "source": "How do you know?",
+      "shownBy": "What shows that it was wrong?",
+      "sources": {
+        "document": "A document, such as a death certificate",
+        "ssa_sves": "Social Security’s data",
+        "collateral_contact": "Someone who knows them told us",
+        "caseworker": "I found it out myself"
+      },
+      "save": "Record the death",
+      "saveRetract": "Take the death off the record",
+      "done": {
+        "recorded": "The death was recorded.",
+        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
+        "retracted": "The death was taken off the record.",
+        "nothing": "There was no coverage to decide.",
+        "next": {
+          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
+          "retracted": "These months were decided again."
+        },
+        "waiting": "it could not be decided yet. Decide it on the application’s page.",
+        "open": "Open the decision"
+      },
+      "problem": {
+        "incomplete": "Answer every question.",
+        "future_date": "The day cannot be in the future.",
+        "before_birth": "The day is before the date of birth on record. Check both.",
+        "already_recorded": "A death is on record already. Reload the page to see it.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "This person, or the death, is no longer on record. Reload the page.",
+        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
+      }
     }
   },
   "tasks": {
@@ -3909,7 +4398,8 @@
       "reasons": {
         "no_difference": "the household got what it was owed",
         "outside_lookback": "too long ago to restore",
-        "other": "see the restoration record"
+        "other": "see the restoration record",
+        "household_fault": "the household did not report what changed in time"
       }
     },
     "reminders": {
@@ -3918,6 +4408,20 @@
       "none": "No reminder letter is due this month.",
       "due": "Send on or about",
       "open": "Reminder letter"
+    },
+    "hearings": {
+      "title": "Hearings",
+      "intro": "Fair hearings to schedule or to decide, decisions a hearing officer reversed or modified that still have to be made again, and households still to be told how theirs ended. Decided ones come first, then the soonest to be decided by.",
+      "none": "No hearing is waiting.",
+      "who": "Who asked",
+      "asked": "Asked for on",
+      "waiting": "What it waits for",
+      "schedule": "A day for the hearing.",
+      "decide": "The hearing officer's decision. Set for {{at}}.",
+      "redecide": "A new decision for {{month}}: the hearing officer reversed or modified the first one.",
+      "open": "Open the hearing",
+      "notice": "The household to be told how it ended.",
+      "tellDay": "The household to be told of the day."
     },
     "unfinished": {
       "title": "Unfinished applications",
@@ -4365,6 +4869,7 @@
       "renewals": "Renewals due (by the day due)",
       "restorations": "Months to restore (by the day decided)",
       "reminders": "Reminder letters to send (by the day due)",
+      "hearings": "Hearings (by the day asked for)",
       "unfinished": "Unfinished applications (by the day filed, or else saved)"
     },
     "events": {
@@ -4538,6 +5043,36 @@
     },
     "show": "Show",
     "which": "Which period"
+  },
+  "accessHistory": {
+    "title": "Who used a person's record",
+    "signedOut": "Sign in to see who used a person's record. This page is for auditors and supervisors.",
+    "noPermission": "Your account can't see who used a person's record. Only auditors and supervisors can.",
+    "hint": "The person's number is on their page. It has 36 letters, numbers and dashes.",
+    "wrong": "This is not a person's number. Check it and enter the whole number.",
+    "open": "Show who used the record",
+    "loading": "Loading who used the record…",
+    "error": "The history could not be loaded. Try again in a moment.",
+    "merged": "Other records of the same person, included here",
+    "intro": "Newest first, 200 at a time: who did what, and why. It never shows what the record says. Viewing this page is recorded here too.",
+    "none": "The log has nothing about this number. Check that it is the right one.",
+    "noOlder": "There is nothing older.",
+    "who": "Who",
+    "fields": "Fields:",
+    "actors": {
+      "user": "A sign-in with no staff user name on record",
+      "service": "Another system",
+      "system": "This system's own job"
+    },
+    "newest": "Newest",
+    "older": "Older",
+    "another": "Look up another person",
+    "fromPerson": "See who used this record"
+  },
+  "confirm": {
+    "question": "This is recorded for good and can't be undone. Go ahead?",
+    "yes": "Yes: {{action}}",
+    "no": "No, go back"
   },
   "plans": {
     "title": "Managed care plans",

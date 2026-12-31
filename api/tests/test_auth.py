@@ -356,7 +356,7 @@ def test_access_history_runs_as_the_signed_in_user(
     )
     response = api.get(f"/v1/audit/people/{PERSON}/access-history", headers=headers)
     assert response.status_code == 200
-    (shown,) = response.json()
+    (shown,) = response.json()["events"]
     assert (shown["action"], shown["actor_id"], shown["fields"]) == (
         "reveal",
         "test-suite",
@@ -373,6 +373,19 @@ def test_access_history_runs_as_the_signed_in_user(
         Purpose.BREAK_THE_GLASS,
         "Hearing tomorrow",
     )
+
+
+@pytest.mark.db
+def test_an_access_reason_is_kept_only_for_break_the_glass(
+    api: TestClient, mint: Callable[..., str], db_session: Session
+) -> None:
+    token = mint(sub="supervisor-0007", roles=("supervisor",))
+    url = f"/v1/audit/people/{PERSON}/access-history"
+    ordinary = api.get(url, headers=_bearer(token, **{"X-Access-Reason": "free text"}))
+    assert ordinary.status_code == 200
+    assert _last_event(db_session).reason is None
+    too_long = {"X-Purpose-Of-Use": "break_the_glass", "X-Access-Reason": "x" * 501}
+    assert api.get(url, headers=_bearer(token, **too_long)).status_code == 400
 
 
 # -- settings ------------------------------------------------------------------------------

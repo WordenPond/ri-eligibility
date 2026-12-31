@@ -416,6 +416,11 @@ describe('a hearing can be requested', () => {
     });
     renderApp(PATH);
     await screen.findByText('Eligible');
+    // The day they asked decides whether benefits go on, so it is never filled in for the worker.
+    await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Give the day they asked.');
+    expect(posts()).toEqual([]);
+    await userEvent.type(screen.getByLabelText('The day they asked'), '2026-11-20');
     await userEvent.type(screen.getByLabelText('Why (optional)'), 'disagree with the amount');
     await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
     expect(await screen.findByText('The hearing request was recorded.')).toBeInTheDocument();
@@ -426,8 +431,47 @@ describe('a hearing can be requested', () => {
     const [request] = posts();
     expect(request?.body).toMatchObject({
       determination_id: DECISION_ID,
+      requested_on: '2026-11-20',
       channel: 'phone',
+      continued_benefits_elected: true,
+      expedited: false,
       reason: 'disagree with the amount',
+    });
+    expect(request?.body).not.toHaveProperty('person_id');
+  });
+
+  it('records another member of the household who asked, and that benefits are not to go on', async () => {
+    const { posts } = stubApi({
+      demo: false,
+      permissions: WITH_HEARING_RECORD,
+      get: {
+        [`/v1${PATH}`]: () => respond(200, APPROVED),
+        [`/v1/snap/applications/${APPLICATION_ID}`]: () => respond(200, APPLICATION),
+        [`/v1${PATH}/notice/given`]: () => respond(200, []),
+        [HEARINGS]: () => respond(200, []),
+      },
+      post: () => respond(201, { id: 'h1' }),
+    });
+    const { container } = renderApp(PATH);
+    await screen.findByText('Eligible');
+    const other = APPLICATION.people[1] as (typeof APPLICATION.people)[number];
+    await userEvent.selectOptions(screen.getByLabelText('Who asked'), other.person_id);
+    await userEvent.type(screen.getByLabelText('The day they asked'), '2026-11-20');
+    await userEvent.selectOptions(screen.getByLabelText('How the household asked'), 'by_mail');
+    await userEvent.click(
+      within(screen.getByRole('radiogroup', { name: /^Keep the benefits going/ })).getByLabelText(
+        'No',
+      ),
+    );
+    // Only Medicaid has a shorter limit for one that is expedited.
+    expect(screen.queryByLabelText(/^Expedited/)).not.toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
+    expect(await screen.findByText('The hearing request was recorded.')).toBeInTheDocument();
+    expect(posts()[0]?.body).toMatchObject({
+      person_id: other.person_id,
+      channel: 'by_mail',
+      continued_benefits_elected: false,
     });
   });
 
@@ -459,6 +503,7 @@ describe('a hearing can be requested', () => {
     });
     renderApp(PATH);
     await screen.findByText('Eligible');
+    await userEvent.type(screen.getByLabelText('The day they asked'), '2099-01-01');
     await userEvent.click(screen.getByRole('button', { name: 'Record the request' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The request date cannot be in the future.',

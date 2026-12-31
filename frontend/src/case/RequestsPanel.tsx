@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { Loaded } from '../components/Loaded';
 import { SelectField, TextField } from '../components/fields';
 import { longDate } from '../lib/format';
@@ -72,12 +73,12 @@ function OnRecord({
         </div>
       )}
       <div className="mt-2">
-        <Button
+        <ConfirmButton
           busy={saving}
-          onClick={() => void save((token) => retractRequest(application, request.id, token))}
+          onConfirm={() => save((token) => retractRequest(application, request.id, token))}
         >
           {t('requests.retract', { item })}
-        </Button>
+        </ConfirmButton>
       </div>
     </li>
   );

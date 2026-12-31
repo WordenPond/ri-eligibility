@@ -188,6 +188,9 @@ describe('authorized representatives', () => {
     await userEvent.clear(end);
     await userEvent.type(end, '2026-12-01');
     await click('Record that it ends');
+    // Nothing is sent until it is confirmed.
+    expect(posts()).toHaveLength(1);
+    await click('Yes: Record that it ends');
     await vi.waitFor(() => expect(posts()).toHaveLength(2));
     expect(posts()[1]).toMatchObject({
       url: `/api${URL}/${ROWAN.lineage_id}/end`,
@@ -199,6 +202,7 @@ describe('authorized representatives', () => {
     show(EVIDENCE, () => respond(404, { detail: 'not found' }));
     const reps = await section();
     await userEvent.click(await reps.findByRole('button', { name: 'Record that it ends' }));
+    await userEvent.click(reps.getByRole('button', { name: 'Yes: Record that it ends' }));
     expect(await reps.findByRole('alert')).toHaveTextContent('It was not found');
   });
 
