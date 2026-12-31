@@ -40,6 +40,27 @@ facts about as a subject. Since a row can't be changed, both are stored with it.
 `conclusions(row)` returns what the rule concluded, by name: the values at the top of its trace
 that it derived from no single input, such as an allotment.
 
+### What reports read
+
+`determination_report` (#399) holds, for each determination, the few values reports take out of
+its snapshot and trace, written in the same transaction (`report_of`). The snapshot and the trace
+are kept apart from their row, so reading them is one more read from disk each; with 300,000
+applications that was most of a report's time ([load-test.md](load-test.md)).
+
+| Column | From |
+|---|---|
+| `recertifies` | The snapshot: the last day of the SNAP certification period it recertifies |
+| `late` | The snapshot: `late_on_day_30` and `late_after_period`, each only `fact` and `given_on` |
+| `concluded` | The trace: what the rule concluded, only the names in `REPORTED` |
+
+It is insert-only like the determination, and visible as it is: the same policy, on a copy of
+`person_id`. For a decision that used [federal tax information](#federal-tax-information) it holds
+nothing from the snapshot or trace. A report that needs another conclusion adds its name to
+`REPORTED`, and a migration copies it for the decisions already made: `Records.concluded` refuses
+a name that isn't there rather than answer None. Migration 0043 copied all three for every
+determination made before it, with the same result as `report_of`
+(`tests/test_determination_report.py`).
+
 ## Reading one
 
 `GET /v1/determinations/{id}` needs `determination:read` (eligibility workers and supervisors). It

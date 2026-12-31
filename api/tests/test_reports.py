@@ -49,7 +49,7 @@ from app.reports.reasons import ESTABLISHED, PROCEDURAL, SUMMARY, procedural
 from app.reports.records import RULES, Records
 from app.rules import REGISTRY, Outcome, Program
 from app.schemas.reports import FormOut, MeasureOut, ProgramOut
-from app.services.determinations import conclusions
+from app.services.determinations import REPORTED, conclusions, report_of
 from app.services.parameters import load_parameters
 from tests import test_ead_applications as ead_applications
 from tests import test_ltss_applications as ltss_applications
@@ -196,6 +196,8 @@ class Office:
             **({} if fti else held),
         )
         self.session.add(row)
+        self.session.flush()
+        self.session.add(report_of(row, row.public_input or {}, row.public_trace or {}))
         self.session.commit()
         if until is not None:
             self.grant(row, month, until)
@@ -1269,15 +1271,18 @@ def test_what_was_concluded_is_what_the_whole_trace_says(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The database picks out what a rule concluded, some decisions at a time. It has to be what
-    ``conclusions`` reads from the trace, for every decision asked about."""
+    """What a rule concluded is read some decisions at a time. It has to be what ``conclusions``
+    reads from the trace, as far as reports read it (``REPORTED``), for every decision asked
+    about."""
     monkeypatch.setattr(records_module, "AT_ONCE", 1)
     for month in ("2026-11-01", "2026-12-01"):
         decide(api, worker, file(api, worker, body())["application_id"], month=month)
     records = Records(db_session, datetime.now(UTC))
     rows = {r.id: r for r in db_session.scalars(select(Determination))}
     assert len(records.decisions) == len(rows) == 2
-    assert records.concluded(records.decisions) == {i: conclusions(r) for i, r in rows.items()}
+    assert records.concluded(records.decisions) == {
+        i: {k: v for k, v in conclusions(r).items() if k in REPORTED} for i, r in rows.items()
+    }
     assert records.traces(records.decisions) == {i: r.trace for i, r in rows.items()}
     assert all(conclusions(r) for r in rows.values())
 

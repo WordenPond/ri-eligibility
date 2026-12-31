@@ -155,6 +155,8 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.
     "fti.fti_determination": APP_APPEND,
+    # What reports read of a determination (#399): written with it, insert-only, like it.
+    "determination_report": APP_APPEND,
 }
 
 # Row-level security (migration 0010): every table above has exactly one policy for APP_ROLE.

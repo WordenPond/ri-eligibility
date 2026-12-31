@@ -73,6 +73,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-23 | T-MSIS leaves out, and counts, pregnant people above 190% of poverty, long-term care by spend-down, and Medicare without a number on record | [tmsis.md](architecture/tmsis.md) |
 | 2026-12-23 | T-MSIS codes: special income at home is group 39, a nursing facility is skilled care, and race or ethnicity nobody gave is "unspecified" from the first day | [tmsis.md](architecture/tmsis.md), `api/app/tmsis/coding.py`, `api/app/tmsis/participation.py` |
 | 2026-12-24 | 834 files: age is counted on the first day of the month, and no reason is given for adds and deletes until the State's codes are known (#51) | `api/app/x12/enrollment.py`, `api/params/x12_834/` |
+| 2026-12-31 | The values reports read of a decision are kept beside it, and copied once, by a migration, for the decisions already made (#399) | [determinations.md](architecture/determinations.md#what-reports-read) |
 
 ### The project
 

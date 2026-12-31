@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditAction, current_context
 from app.core.config import get_settings
 from app.db.temporal import EvidenceSource
-from app.models.determinations import Determination, EligibilitySegment
+from app.models.determinations import Determination, DeterminationReport, EligibilitySegment
 from app.rules import (
     DERIVED,
     REGISTRY,
@@ -40,6 +40,7 @@ from app.rules import (
     RuleRegistry,
     input_model,
 )
+from app.rules.programs.magi.community_engagement import ASKED, RESULT
 from app.services.audit import audit_rows
 from app.services.parameters import parameter_set
 
@@ -93,6 +94,47 @@ def concluded_from(inputs: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {
         i["name"]: i["value"] for i in inputs if i["source"] == DERIVED and not i["derived_from"]
     }
+
+
+# What a rule concluded that reports read (``DeterminationReport.concluded``). A report that reads
+# another needs it here, and a migration that copies it for the decisions already made.
+REPORTED = (
+    "expedited",  # SNAP: entitled to expedited service
+    "certification_months",  # SNAP
+    "certification_type",  # SNAP: esap or not
+    "coverage_group",  # MAGI
+    RESULT,  # MAGI: how community engagement was met
+    ASKED,  # MAGI: its notice is a notice of noncompliance
+)
+LATE = ("late_on_day_30", "late_after_period")
+
+
+def report_of(
+    row: Determination, snapshot: dict[str, Any], trace: dict[str, Any]
+) -> DeterminationReport:
+    """What reports read of a determination. Nothing from a snapshot or trace with federal tax
+    information: those stay in the ``fti`` schema (#88)."""
+    if row.fti:
+        return DeterminationReport(
+            determination_id=row.id,
+            person_id=row.person_id,
+            recertifies=None,
+            late=[],
+            concluded={},
+        )
+    renews = snapshot.get("recertifies")
+    concluded = concluded_from(trace.get("inputs") or [])
+    return DeterminationReport(
+        determination_id=row.id,
+        person_id=row.person_id,
+        recertifies=date.fromisoformat(renews) if renews else None,
+        late=[
+            {"fact": n["fact"], "given_on": n.get("given_on")}
+            for key in LATE
+            for n in snapshot.get(key) or []
+        ],
+        concluded={k: v for k, v in concluded.items() if k in REPORTED},
+    )
 
 
 def differences(old: Any, new: Any, path: str = "$") -> list[str]:
@@ -176,6 +218,8 @@ class DeterminationService:
         row.input_snapshot, row.input_hash = snapshot, _sha256(snapshot)
         row.trace, row.trace_hash = stored_trace, _sha256(stored_trace)
         self.session.add(row)
+        self.session.flush()
+        self.session.add(report_of(row, snapshot, stored_trace))
         self.session.flush()
         audit_rows(self.session, AuditAction.CREATE, [row])
         return row

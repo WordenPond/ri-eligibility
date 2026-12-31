@@ -21,12 +21,11 @@ from itertools import batched
 from typing import Any
 
 from sqlalchemy import Uuid, cast, exists, func, select
-from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.orm import Session
 
 from app.facts.types import DEADLINE_DELAY, INFORMATION_REQUEST, RENEWAL_CHECK
 from app.models.application import Application, ApplicationPerson
-from app.models.determinations import Determination, EligibilitySegment
+from app.models.determinations import Determination, DeterminationReport, EligibilitySegment
 from app.models.facts import FactTypeRecord, PersonFact
 from app.models.hearings import (
     HearingDecision,
@@ -40,7 +39,7 @@ from app.models.notices import NoticeDelivery
 from app.models.online_application import ApplicationSignature
 from app.models.person import Person, PersonDemographic
 from app.notices.snap import RHODE_ISLAND
-from app.rules import DERIVED, Outcome, Program
+from app.rules import Outcome, Program
 from app.rules.programs.abd.ead_application import ead_application
 from app.rules.programs.ltss.eligibility import ltss_application
 from app.rules.programs.magi.application import magi_application
@@ -49,7 +48,7 @@ from app.rules.programs.msp.application import msp_application
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import NOT_A_DECISIONS
 from app.schemas.reports import ReportedProgram
-from app.services.determinations import concluded_from
+from app.services.determinations import REPORTED
 from app.services.medicaid_renewals import RENEWAL
 from app.services.snap_interviews import CODE as INTERVIEW
 
@@ -318,7 +317,7 @@ class Records:
     @cached_property
     def decisions(self) -> list[Decision]:
         """Every real determination on an application, final or not, oldest first."""
-        d = Determination
+        d, r = Determination, DeterminationReport
         rows = self.session.execute(
             select(
                 d.id,
@@ -330,10 +329,10 @@ class Records:
                 d.reason_codes,
                 d.created_at,
                 d.fti,
-                d.public_input["recertifies"].astext,
-                d.public_input["late_on_day_30"],
-                d.public_input["late_after_period"],
+                r.recertifies,
+                r.late,
             )
+            .join(r, r.determination_id == d.id)
             .where(
                 d.rule_id.in_(list(RULES)),
                 d.application_id.is_not(None),
@@ -353,10 +352,10 @@ class Records:
                 reason_codes=tuple(codes),
                 decided_at=made,
                 fti=fti,
-                recertifies=date.fromisoformat(renews) if renews else None,
+                recertifies=renews,
                 late=tuple(
-                    Late(n["fact"], date.fromisoformat(on) if (on := n.get("given_on")) else None)
-                    for n in [*(day_30 or []), *(period or [])]
+                    Late(n["fact"], date.fromisoformat(on) if (on := n["given_on"]) else None)
+                    for n in late
                 ),
             )
             for (
@@ -370,8 +369,7 @@ class Records:
                 made,
                 fti,
                 renews,
-                day_30,
-                period,
+                late,
             ) in rows
         ]
 
@@ -586,7 +584,7 @@ class Records:
         asked = self.concluded({n.decision.id: n.decision for n in waits}.values())
         found: dict[tuple[uuid.UUID, uuid.UUID], date] = {}
         for n in waits:
-            if asked.get(n.decision.id, {}).get(ASKED):
+            if asked.get(n.decision.id, Concluded()).get(ASKED):
                 found.setdefault((n.decision.application.id, n.decision.person), n.given_on)
         return found
 
@@ -674,27 +672,27 @@ class Records:
         )
         return found or 0
 
-    def concluded(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, dict[str, Any]]:
-        """What the rule concluded, by decision. Never for one that used federal tax information:
-        a report may not read its trace. The database picks these few values out: a whole trace is
-        tens of kilobytes, and a report can ask about every decision on record (load-test.md)."""
-        inputs = func.jsonb_path_query_array(
-            Determination.public_trace, cast(f'$.inputs[*] ? (@.source == "{DERIVED}")', JSONPATH)
-        )
-        return {i: concluded_from(found) for i, found in self._of(decisions, inputs)}
+    def concluded(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, "Concluded"]:
+        """What the rule concluded, by decision, as far as reports read it (``REPORTED``). Never
+        for one that used federal tax information: a report may not read its trace."""
+        return {
+            i: Concluded(found)
+            for i, found in self._of(decisions, DeterminationReport.concluded, DeterminationReport)
+        }
 
     def traces(self, decisions: Iterable[Decision]) -> dict[uuid.UUID, dict[str, Any]]:
         """The whole trace, by decision, for what only its steps say. As large as they are."""
         return dict(self._of(decisions, Determination.public_trace))
 
-    def _of(self, decisions: Iterable[Decision], what: Any) -> Iterator[tuple[uuid.UUID, Any]]:
+    def _of(
+        self, decisions: Iterable[Decision], what: Any, table: Any = Determination
+    ) -> Iterator[tuple[uuid.UUID, Any]]:
         """``what`` of each decision without federal tax information, some at a time: PostgreSQL
         takes no more than 65,535 parameters in a statement."""
+        key = table.determination_id if table is DeterminationReport else table.id
         ids = [d.id for d in decisions if not d.fti]
         for some in batched(ids, AT_ONCE, strict=False):
-            rows = self.session.execute(
-                select(Determination.id, what).where(Determination.id.in_(some))
-            )
+            rows = self.session.execute(select(key, what).where(key.in_(some)))
             yield from ((i, found) for i, found in rows)
 
     def born(self, people: set[uuid.UUID]) -> dict[uuid.UUID, date]:
@@ -924,6 +922,21 @@ class Records:
             for a in self.applications.values()
             if a.filed_on <= on and not (looked_at[a.id] and all(looked_at[a.id].values()))
         ]
+
+
+class Concluded(dict[str, Any]):
+    """What a rule concluded. Only what ``REPORTED`` names was kept for reports: asking for anything
+    else is a mistake, never a None."""
+
+    def get(self, key: str, default: Any = None) -> Any:
+        if key not in REPORTED:
+            raise KeyError(f"{key} is not kept for reports: add it to REPORTED")
+        return super().get(key, default)
+
+    def __getitem__(self, key: str) -> Any:
+        if key not in REPORTED:
+            raise KeyError(f"{key} is not kept for reports: add it to REPORTED")
+        return super().__getitem__(key)
 
 
 def _retroactive(d: Decision) -> bool:
