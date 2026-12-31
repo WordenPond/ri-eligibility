@@ -187,9 +187,11 @@ export const fieldId = (section: RowSection, rowId: string, name: string): strin
   `${section}-${rowId}-${name}`;
 
 /** Today in the user's own time zone, as YYYY-MM-DD. */
+/** Today in Rhode Island, YYYY-MM-DD: the day the API checks dates against, wherever the browser
+ * is. A browser's own date can already be tomorrow there, and the API refuses a future day. */
 export function today(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // Canadian English writes a date as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
 }
 
 const unanswered = (): Grouping => ({ everyone: '', groups: {} });
@@ -308,8 +310,11 @@ export function parseMoney(text: string): string | null {
 }
 
 /** Hours in a week as the API takes them. */
+/** Hours of hourly pay in a week: more than none (the MAGI part refuses 0, and hourly pay for no
+ * hours is no income), at most 168, with at most two decimals. */
 export function parseHours(text: string): string | null {
-  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 168 ? text : null;
+  const hours = Number(text);
+  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && hours > 0 && hours <= 168 ? text : null;
 }
 
 export const asksSnap = (draft: Draft): boolean => draft.programs.snap === 'yes';

@@ -334,7 +334,7 @@ describe('typed values', () => {
   });
 
   it('reads hours and shares', () => {
-    expect([parseHours('12.5'), parseHours('-1'), parseHours('0')]).toEqual(['12.5', null, '0']);
+    expect([parseHours('12.5'), parseHours('-1'), parseHours('0')]).toEqual(['12.5', null, null]);
     expect(['50', '100', '0', '101', 'half'].map(parseShare)).toEqual([
       '0.5',
       '1',

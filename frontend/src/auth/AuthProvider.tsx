@@ -13,6 +13,12 @@ import { AuthContext, type AuthState, type AuthStatus } from './useAuth';
  */
 export const SECOND_FACTOR_ASKED = 'rie.second-factor-asked';
 
+/**
+ * Set while this tab is signed out for inactivity: the sign-out leaves the app for the identity
+ * provider and comes back, and the notice must survive the trip. Only a flag: never a token.
+ */
+export const SIGNED_OUT_IDLE = 'rie.signed-out-idle';
+
 /** Sign out after 15 minutes without interaction (ARC-AMPE AC-11/AC-12). */
 export const IDLE_MS = 15 * 60 * 1000;
 const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart', 'scroll'] as const;
@@ -41,7 +47,11 @@ export function AuthProvider({
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
-  const [notice, setNotice] = useState<AuthState['notice']>(null);
+  const [notice, setNotice] = useState<AuthState['notice']>(() => {
+    if (window.sessionStorage.getItem(SIGNED_OUT_IDLE) === null) return null;
+    window.sessionStorage.removeItem(SIGNED_OUT_IDLE);
+    return 'idle';
+  });
 
   useEffect(() => {
     let active = true;
@@ -102,11 +112,16 @@ export function AuthProvider({
   useEffect(() => {
     if (status !== 'signedIn') return;
     let timer = window.setTimeout(expire, idleMs);
+    // The identity provider's session ends too: forgetting the token in this page alone would let
+    // anyone at the desk click "Sign in" and be let back in without a password or second factor,
+    // since silent renewal kept that session alive while nobody was there (AC-11). If the
+    // provider can't be reached, the token is still forgotten here.
     function expire() {
-      void manager.removeUser();
+      window.sessionStorage.setItem(SIGNED_OUT_IDLE, '1');
       setUser(null);
       setStatus('signedOut');
       setNotice('idle');
+      manager.signoutRedirect().catch(() => manager.removeUser());
     }
     function activity() {
       window.clearTimeout(timer);

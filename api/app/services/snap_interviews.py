@@ -12,6 +12,7 @@ from datetime import date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.application import Application
 from app.models.facts import PersonFact
 from app.services.facts import current_attributes
 
@@ -46,8 +47,16 @@ def interviews(
         if known_at
         else (func.upper_inf(PersonFact.recorded_period))
     )
+    applicant = (
+        select(Application.applicant_person_id)
+        .where(Application.id == application_id)
+        .scalar_subquery()
+    )
     rows = session.scalars(
         select(PersonFact).where(
+            # An interview is always recorded about the applicant; saying so lets the index on
+            # the person find it, instead of reading every household's interviews.
+            PersonFact.person_id == applicant,
             PersonFact.fact_type_code == CODE,
             PersonFact.attributes["application_id"].astext == str(application_id),
             known,

@@ -258,16 +258,21 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
             PersonFact.fact_type_code == self.ANSWERS,
         )
 
-    def _decided(self) -> Any:
-        """The applications whose every person decided has a latest decision that passed or
-        failed. ``unknown`` and ``pending_verification`` mean something is still missing."""
+    def _decided(self, among: list[uuid.UUID] | None = None) -> Any:
+        """The applications (of those ``among``, or all) whose every person decided has a latest
+        decision that passed or failed. ``unknown`` and ``pending_verification`` mean something
+        is still missing."""
         latest = (
             select(
                 Determination.application_id,
                 Determination.person_id,
                 Determination.outcome.label("outcome"),
             )
-            .where(Determination.application_id.is_not(None))
+            .where(
+                Determination.application_id.is_not(None)
+                if among is None
+                else Determination.application_id.in_(among)
+            )
             .ext(distinct_on(Determination.application_id, Determination.person_id))
             .order_by(
                 Determination.application_id,
@@ -316,13 +321,8 @@ class ApplicationService[B: ApplicationIn, F: BaseModel](ABC):
                 .limit(how.page_size)
             )
         )
-        decided_ids = set(
-            self.session.scalars(
-                select(Application.id).where(
-                    Application.id.in_([a.id for a in page]), Application.id.in_(decided)
-                )
-            )
-        )
+        # Only this page's: the latest decision of every application ever filed takes seconds.
+        decided_ids = set(self.session.scalars(self._decided([a.id for a in page])))
         names = self._names({a.applicant_person_id for a in page})
         rows = [
             SsiApplicationSummary(

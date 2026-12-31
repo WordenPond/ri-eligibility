@@ -36,13 +36,11 @@ from app.rules.programs.ltss.transfers import CareSetting, TransferExemption
 from app.services import medicaid_changes
 from app.services.determinations import DeterminationService
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService, current_attributes, sync_registry
+from app.services.facts import PersonFactService, current_attributes
 from app.services.financial import FinancialEvidence
-from app.services.parameters import load_parameters
 from app.services.person import PersonService
 from tests.auth_helpers import bearer
 from tests.db_helpers import verify_all
-from tests.figures import reviewed_figures
 
 pytestmark = pytest.mark.db
 
@@ -112,10 +110,7 @@ def gift(by: str = "ann", value: str = "30000.00", **more: Any) -> Body:
 
 @pytest.fixture
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture

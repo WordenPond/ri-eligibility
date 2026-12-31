@@ -84,6 +84,31 @@ def test_request_log_has_metadata_but_never_bodies_or_query_values(
     assert "900-12-3456" not in json.dumps(lines)
 
 
+def test_request_log_names_the_route_never_the_path(capsys: pytest.CaptureFixture[str]) -> None:
+    # A draft's key is a capability: whoever reads the log must not be able to open the draft.
+    client = TestClient(create_app(_settings(log_json=True)), raise_server_exceptions=False)
+    capsys.readouterr()
+    key = "Zk3secret-draft-key-Q9"
+    client.get(f"/v1/application-drafts/{key}")
+    client.get("/no/such/route")
+    out = capsys.readouterr().out
+    paths = [e["path"] for e in map(json.loads, out.splitlines()) if e["event"] == "http_request"]
+    assert paths == ["/v1/application-drafts/{submission_key}", "unmatched"]
+    assert key not in out
+
+
+def test_a_wildcard_origin_is_refused() -> None:
+    with pytest.raises(ValueError, match="wildcard"):
+        _settings(cors_origins=["*"])
+
+
+def test_cors_never_allows_credentials() -> None:
+    client = TestClient(create_app(_settings(cors_origins=["http://localhost:5173"])))
+    preflight = {"Access-Control-Request-Method": "GET"}
+    resp = client.options("/healthz", headers={"Origin": "http://localhost:5173", **preflight})
+    assert "access-control-allow-credentials" not in resp.headers
+
+
 def test_docs_page_gets_swagger_csp_while_api_keeps_strict_csp() -> None:
     client = TestClient(create_app(_settings(environment=Environment.STAGING)))
     docs = client.get("/docs")

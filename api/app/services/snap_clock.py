@@ -31,6 +31,7 @@ from app.models.application import Application
 from app.models.determinations import Determination
 from app.models.notices import NoticeDelivery
 from app.notices.snap import RHODE_ISLAND
+from app.params import ParameterSet
 from app.rules import Outcome
 from app.rules.programs.snap.eligibility import snap_eligibility
 from app.schemas.notice import MISSED_INTERVIEW
@@ -125,6 +126,7 @@ class SnapClock:
     def __init__(self, session: Session) -> None:
         self.session = session
         self._read: list[Any] = []  # interview records and notices, for the audit log
+        self._figures: ParameterSet | None = None  # read once, however many applications ask
 
     def today(self) -> date:
         now: datetime | None = self.session.scalar(select(func.now()))
@@ -134,8 +136,9 @@ class SnapClock:
     def days(self, on: date) -> tuple[int, int, int]:
         """Days to decide, at least to answer, and before a denial, in force on ``on``. Raises
         ``ParameterError`` if they are not on record, or not reviewed outside DEMO MODE."""
-        params = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
-        held = params.get(DAYS, on)
+        if self._figures is None:
+            self._figures = parameter_set(self.session, allow_drafts=get_settings().demo_mode)
+        held = self._figures.get(DAYS, on)
         return tuple(  # type: ignore[return-value]
             int(held.number(k)) for k in ("decide_within", "respond_within", "deny_after")
         )

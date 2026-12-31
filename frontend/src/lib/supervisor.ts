@@ -20,7 +20,14 @@ export interface Worker {
 }
 
 export type QueueName =
-  'to_decide' | 'notices' | 'changes' | 'renewals' | 'restorations' | 'reminders' | 'unfinished';
+  | 'to_decide'
+  | 'notices'
+  | 'changes'
+  | 'renewals'
+  | 'restorations'
+  | 'reminders'
+  | 'hearings'
+  | 'unfinished';
 
 /** A queue of the task page, statewide: nothing is assigned to a worker. */
 export interface Queue {

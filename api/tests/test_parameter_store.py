@@ -22,7 +22,8 @@ from app.params import (
 )
 from app.services.parameters import load_parameters, parameter_set
 
-pytestmark = pytest.mark.db
+# Tests of the store itself: it starts empty, not with the seed (tests/conftest.py).
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("empty_stores")]
 
 CITE = Citation(
     source="7 CFR 273.9(a)(1)", url="https://www.ecfr.gov/current/title-7/section-273.9"

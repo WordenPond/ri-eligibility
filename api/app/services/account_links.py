@@ -18,7 +18,7 @@ from app.core.crypto import FieldCipher
 from app.models.account_link import AccountLink, LinkKind
 from app.models.audit import AuditEvent
 from app.services.audit import audit_rows, default_audit_log
-from app.services.person import PersonService
+from app.services.person import LINK_ENDED_FIELDS, PersonService
 from app.services.representatives import Representatives
 
 # Letters and digits that can't be read as one another (no I, L, O, U, 0 or 1): 12 of them are
@@ -29,7 +29,7 @@ DOMAIN = "account_link"
 RESOURCE = "account_link"
 ISSUED_FIELDS = ("person_id", "kind", "representative_lineage_id", "expires_at")
 CLAIMED_FIELDS = ("subject", "linked_at")
-ENDED_FIELDS = ("ended_at", "ended_by")
+ENDED_FIELDS = LINK_ENDED_FIELDS
 
 
 class LinkError(Exception):

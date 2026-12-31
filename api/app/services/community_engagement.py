@@ -15,14 +15,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.db.base import Base
 from app.db.temporal import EvidenceSource
 from app.models.application import Application
-from app.models.determinations import Determination
+from app.models.determinations import Determination, about
 from app.models.facts import PersonFact
 from app.models.notices import NoticeDelivery
 from app.models.status import (
@@ -332,7 +332,7 @@ class EngagementReader:
             .where(
                 Determination.rule_id == snap_eligibility.id,
                 Determination.outcome == Outcome.PASS,
-                or_(Determination.person_id == who, Determination.other_person_ids.contains([who])),
+                about(who),
             )
             .order_by(Determination.created_at)
         ).all()
