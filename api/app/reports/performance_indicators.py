@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.params import ParameterError
-from app.reports.engagement import begins, engaged
+from app.reports.engagement import begins, how_engaged
 from app.reports.figures import Lines, header, middle
 from app.reports.reasons import procedural
 from app.reports.records import KINDS, Decision, Records, within
@@ -311,8 +311,7 @@ def _community_engagement(lines: Lines, records: Records, counted: _Counted, sin
     if any(d.fti for d in eligible):
         lines.blank(CE_FTI, "9n", "9o", "9p")
     else:
-        found = records.concluded(eligible)
-        how = [engaged(found[d.id]) for d in eligible]
+        how = how_engaged(records, eligible)
         for line, way in (("9n", "excluded"), ("9o", "shown"), ("9p", "hardship")):
             lines.put(line, how.count(way))
     denied = counted.at_application(counted.ineligible)

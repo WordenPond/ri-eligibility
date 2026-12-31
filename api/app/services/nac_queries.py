@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -160,8 +160,14 @@ class NacQueries:
         return events
 
     def _recorded(self, application: Application) -> dict[tuple[uuid.UUID, str], PersonFact]:
+        # Only people on the application, or who joined it, are ever queried for it.
+        listed = select(ApplicationPerson.person_id).where(
+            ApplicationPerson.application_id == application.id
+        )
+        joined = select(SnapJoined.person_id).where(SnapJoined.application_id == application.id)
         rows = self.session.scalars(
             select(PersonFact).where(
+                PersonFact.person_id.in_(union(listed, joined)),
                 PersonFact.fact_type_code == QUERY,
                 PersonFact.attributes["application_id"].astext == str(application.id),
                 func.upper_inf(PersonFact.recorded_period),

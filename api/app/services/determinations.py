@@ -85,10 +85,13 @@ def _uses_fti(trace: Criterion) -> bool:
 def conclusions(determination: Determination) -> dict[str, Any]:
     """What the rule concluded, by name: the values it worked out at the top of the trace, such
     as an allotment or the facts still needed. In the JSON form the trace stores."""
+    return concluded_from(determination.trace["inputs"])
+
+
+def concluded_from(inputs: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """The same, from the inputs at the top of a trace."""
     return {
-        i["name"]: i["value"]
-        for i in determination.trace["inputs"]
-        if i["source"] == DERIVED and not i["derived_from"]
+        i["name"]: i["value"] for i in inputs if i["source"] == DERIVED and not i["derived_from"]
     }
 
 
