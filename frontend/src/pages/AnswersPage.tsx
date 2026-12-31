@@ -230,8 +230,10 @@ function Records({ found, item }: { found: Case; item: string }) {
   const id = found.application.application_id;
   const applied = found.application.application_date;
   const [on, setOn] = useState(applied);
-  const query = usePrivateQuery(['records', id, on], (token) =>
-    getRecords(id, token, on === applied ? undefined : on),
+  const query = usePrivateQuery(
+    ['records', id, on],
+    (token) => getRecords(id, token, on === applied ? undefined : on),
+    { keepPrevious: true },
   );
   const joined = usePrivateQuery(['joined', id], (token) => getJoined(id, token));
   const refresh = () => Promise.all([query.refetch(), joined.refetch()]);

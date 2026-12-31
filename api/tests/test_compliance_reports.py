@@ -6,17 +6,26 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.facts import REGISTRY as FACT_TYPES
 from app.models.application import Application, ApplicationPerson
 from app.models.determinations import Determination
 from app.models.facts import FactTypeRecord
+from app.models.hearings import (
+    HearingDecision,
+    HearingOutcome,
+    HearingReopening,
+    ReopeningReason,
+)
+from app.params import ParameterValue
 from app.reports.compliance import MEASURES, TEXTS, compliance
 from app.reports.eligibility_processing import TITLES
 from app.rules import Outcome
 from app.schemas.reports import MeasureOut
 from app.services.facts import sync_registry
+from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
 from tests.figures import reviewed_figures
 from tests.test_msp_applications import Mint, registered
@@ -249,6 +258,36 @@ def test_hearings_are_due_60_or_90_days_after_the_request(office: Office) -> Non
         assert kept(office.measure(name, kind, (due, due), LATER)) == (4, 2, 1, 1)
 
 
+def test_a_withdrawn_hearing_asked_back_counts_from_that_day(office: Office) -> None:
+    """7 CFR 273.15(j)(2): 60 more days, counted once, by the decision that stands."""
+    asked, back = date(2026, 12, 14), date(2026, 12, 30)
+    row = office.hearing("snap", asked, "withdrawn", asked + 10 * DAY)
+    first = office.session.scalars(select(HearingDecision)).one()
+    about = {"hearing_request_id": row.id, "created_by": "test"}
+    office.session.add(
+        HearingReopening(
+            hearing_decision_id=first.id,
+            reason=ReopeningReason.REINSTATED,
+            asked_on=back,
+            created_at=at(back),
+            **about,
+        )
+    )
+    decided = back + 60 * DAY
+    office.session.add(
+        HearingDecision(
+            round=2,
+            outcome=HearingOutcome.UPHELD,
+            decided_on=decided,
+            created_at=at(decided),
+            **about,
+        )
+    )
+    office.session.commit()
+    due = back + 60 * DAY
+    assert kept(office.measure("snap_hearing", "snap", (due, due), LATER)) == (1, 1, 0, 0)
+
+
 def test_an_expedited_medicaid_hearing_has_7_working_days(office: Office) -> None:
     asked = date(2026, 12, 14)  # a Monday; the seventh working day is Wednesday of the next week
     for decided in (date(2026, 12, 23), date(2026, 12, 24)):
@@ -256,6 +295,7 @@ def test_an_expedited_medicaid_hearing_has_7_working_days(office: Office) -> Non
     assert kept(office.measure("medicaid_hearing", "magi", DECEMBER)) == (2, 1, 1, 0)
 
 
+@pytest.mark.usefixtures("empty_stores")
 def test_a_limit_that_is_not_on_record_leaves_the_measure_blank(db_session: Session) -> None:
     office = Office(db_session)  # no figures at all
     office.file("snap", date(2026, 11, 2))
@@ -303,6 +343,7 @@ def test_fair_hearings_on_the_program_activity_statement(office: Office) -> None
     assert lines(office.fns((date(2026, 10, 1), date(2026, 12, 31))), "7(a)", "7(b)") == [4, 1]
 
 
+@pytest.mark.usefixtures("empty_stores")
 def test_overdue_hearings_need_the_limit(db_session: Session) -> None:
     office = Office(db_session)
     office.hearing("snap", date(2026, 11, 2), "upheld", date(2026, 11, 20))
@@ -344,8 +385,12 @@ def test_what_became_of_the_renewals_due_in_the_month(office: Office) -> None:
 
 
 @pytest.fixture
-def recording(owner_session: Session) -> None:
-    """It is recorded which renewal a check was for, since November 10, 2026."""
+def recording(empty_stores: None, owner_session: Session, figures: list[ParameterValue]) -> None:
+    """It is recorded which renewal a check was for, since November 10, 2026.
+
+    A fact type is never updated, so the stores start empty, that one goes in with its date and the
+    rest, and the figures the office loaded, go in again after it.
+    """
     kind = FACT_TYPES.get("renewal_check", 1)
     owner_session.add(
         FactTypeRecord(
@@ -359,6 +404,7 @@ def recording(owner_session: Session) -> None:
     )
     owner_session.flush()
     sync_registry(owner_session, FACT_TYPES)
+    load_parameters(owner_session, figures)
     owner_session.commit()
 
 

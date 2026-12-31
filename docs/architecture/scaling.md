@@ -108,7 +108,7 @@ If a change can't be made that way, stop the old version first and tell people w
 | `MIGRATION_DATABASE_URL` in the `api` settings | The owner's name **without its password**: production checks that the API isn't the owner |
 | Secrets | `api` (`DATABASE_URL`, `SECRET_KEY`, `PII_KEYS`, `PII_ACTIVE_KEY_ID`, `BLIND_INDEX_KEY`) and `migrate` (`MIGRATION_DATABASE_URL` with the password). Never in a repository |
 | PostgreSQL | With failover, backups and tested restores |
-| The way in | An ingress or load balancer with TLS, named in `TRUSTED_PROXIES` |
+| The way in | An ingress or load balancer with TLS, named in `TRUSTED_PROXIES`. Its log must leave out the paths under `/api/`: one can hold the random key of an application draft (`deploy/compose/edge.conf` is an example) |
 | Encryption inside the cluster | web, the API and PostgreSQL talk without TLS unless you add it (SC-8, research 05 part B) |
 | Outgoing connections | A policy that allows only the database and the sign-in service (SC-7). Their addresses are yours |
 | Metrics | The cluster's metrics server. Without one there are two copies of each and no automatic scaling |

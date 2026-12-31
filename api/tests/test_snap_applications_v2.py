@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import AuditAction
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.audit import AuditEvent
 from app.models.determinations import Determination
 from app.models.facts import PersonFact
@@ -21,7 +20,6 @@ from app.models.financial import Income
 from app.models.household import Residence
 from app.schemas.snap_application import SnapApplicationIn
 from app.schemas.snap_application_v2 import SnapApplicationV2In
-from app.services.facts import sync_registry
 from app.services.parameters import load_parameters
 from app.services.snap_applications import _content_hash
 from tests.auth_helpers import bearer
@@ -49,8 +47,7 @@ HOUSEHOLD = {
 
 @pytest.fixture(autouse=True)
 def registered(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture

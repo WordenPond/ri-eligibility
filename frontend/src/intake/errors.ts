@@ -20,7 +20,7 @@ import {
   type RowSection,
   type Step,
 } from './draft';
-import { chosen } from './question';
+import { chosen, currentAnswer } from './question';
 import { householdQuestions, personQuestions, type Question } from './questions';
 import { POWERS, type RepresentativeProgram } from '../lib/representatives';
 
@@ -42,6 +42,7 @@ export type ErrorCode =
   | 'notAsked'
   | 'statusNeeded'
   | 'afterApplication'
+  | 'bornAfterApplication'
   | 'noPower'
   | 'affirmNeeded'
   | 'approvalNeeded'
@@ -161,7 +162,14 @@ function rowErrorCode(
     return value && parseMoney(value) === null ? 'amount' : null;
   }
   if (name === 'owner2') return value && value === row.owner ? 'samePerson' : null;
-  if (name === 'birth_date') return dateError(value);
+  // As the API checks it: nobody on an application was born after it was made.
+  if (name === 'birth_date') {
+    const code = dateError(value);
+    if (code) return code;
+    // Only against a valid application date: a wrong one has an error of its own.
+    const applied = draft.application_date;
+    return !dateError(applied) && value > applied ? 'bornAfterApplication' : null;
+  }
   if (name === 'amount' || name === 'value') return parseMoney(value) === null ? 'amount' : null;
   if (name === 'hours_per_week') {
     return row.frequency === 'hourly' && parseHours(value) === null ? 'hours' : null;
@@ -175,9 +183,12 @@ function rowErrorCode(
   if (!value) return 'required';
   if (section === 'relationships' && name === 'b') {
     if (row.a === row.b) return 'samePerson';
-    const pair = [row.a, row.b].sort().join();
+    // As the API counts them: spouse, parent or sibling is one fact per pair, and parental control
+    // a separate one, so an older sibling can also have parental control of a younger one.
+    const key = (r: typeof row) =>
+      `${r.kind === 'parental_control' ? 'control' : 'related'}:${[r.a, r.b].sort().join()}`;
     const earlier = draft.relationships.slice(0, index);
-    if (earlier.some((r) => [r.a, r.b].sort().join() === pair)) return 'duplicatePair';
+    if (earlier.some((r) => key(r) === key(row))) return 'duplicatePair';
   }
   return null;
 }
@@ -269,7 +280,8 @@ function answerErrors(
   person?: string,
 ): FieldError[] {
   return questions.flatMap((question) => {
-    const code = answerError(draft, question, (answers[question.name] ?? '').trim());
+    const text = currentAnswer(question, (answers[question.name] ?? '').trim());
+    const code = answerError(draft, question, text);
     return code ? [{ code, ...questionError(draft, question, person) }] : [];
   });
 }

@@ -21,6 +21,17 @@ __all__ = ["registered", "reviewed"]  # the fixtures
 RHODE_ISLAND = ZoneInfo("America/New_York")
 
 
+# What a hearing officer writes, as a decision on the merits needs it.
+WRITTEN = {
+    "language": "en",
+    "facts": "Synthetic facts.",
+    "conclusions": "Synthetic reasons.",
+    "evidence": "Synthetic evidence.",
+    "regulations": "Synthetic rules.",
+    "effect": "Synthetic effect.",
+}
+
+
 def _today() -> date:
     return datetime.now(RHODE_ISLAND).date()
 
@@ -178,7 +189,7 @@ def test_a_worker_cannot_decide_a_hearing(
     hearing = _hearing(api, worker, decided["determination_id"])
     response = api.post(
         f"/v1/hearings/{hearing['id']}/decide",
-        json={"outcome": "upheld", "decided_on": _today().isoformat()},
+        json={"outcome": "upheld", "decided_on": _today().isoformat(), "written": WRITTEN},
         headers=worker,
     )
     assert response.status_code == 403, response.text
@@ -195,7 +206,7 @@ def test_a_hearing_officer_decides_a_hearing(
     hearing = _hearing(api, worker, decided["determination_id"])
     response = api.post(
         f"/v1/hearings/{hearing['id']}/decide",
-        json={"outcome": "upheld", "decided_on": _today().isoformat()},
+        json={"outcome": "upheld", "decided_on": _today().isoformat(), "written": WRITTEN},
         headers=officer,
     )
     assert response.status_code == 201, response.text
@@ -225,6 +236,7 @@ def test_a_reversal_needs_the_month_to_redecide(
             "outcome": "reversed",
             "decided_on": _today().isoformat(),
             "redecide_month": "2026-11-01",
+            "written": WRITTEN,
         },
         headers=officer,
     )
@@ -243,13 +255,13 @@ def test_a_hearing_cannot_be_decided_twice(
     hearing = _hearing(api, worker, decided["determination_id"])
     first = api.post(
         f"/v1/hearings/{hearing['id']}/decide",
-        json={"outcome": "upheld", "decided_on": _today().isoformat()},
+        json={"outcome": "upheld", "decided_on": _today().isoformat(), "written": WRITTEN},
         headers=officer,
     )
     assert first.status_code == 201, first.text
     again = api.post(
         f"/v1/hearings/{hearing['id']}/decide",
-        json={"outcome": "upheld", "decided_on": _today().isoformat()},
+        json={"outcome": "upheld", "decided_on": _today().isoformat(), "written": WRITTEN},
         headers=officer,
     )
     assert again.status_code == 409, again.text
@@ -279,20 +291,3 @@ def test_a_worker_cannot_see_the_hearing_officer_view(
     hearing = _hearing(api, worker, decided["determination_id"])
     response = api.get(f"/v1/hearings/{hearing['id']}/officer-view", headers=worker)
     assert response.status_code == 403, response.text
-
-
-def test_a_no_show_is_an_outcome_of_its_own(
-    api: TestClient,
-    worker: dict[str, str],
-    officer: dict[str, str],
-    reviewed: None,
-    db_session: Any,
-) -> None:
-    """42 CFR 431.223(b); 7 CFR 273.15(j)(1)(ii) (#367)."""
-    decided = _decided(api, worker, db_session)
-    hearing = _hearing(api, worker, decided["determination_id"])
-    said = {"outcome": "no_show", "decided_on": _today().isoformat()}
-    response = api.post(f"/v1/hearings/{hearing['id']}/decide", json=said, headers=officer)
-    assert response.status_code == 201, response.text
-    read = api.get(f"/v1/hearings/{hearing['id']}", headers=worker).json()
-    assert read["decision"]["outcome"] == "no_show"

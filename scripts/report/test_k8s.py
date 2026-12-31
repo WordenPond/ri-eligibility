@@ -3,6 +3,7 @@ promise, whom web believes about a user's address, and the check that users noti
 
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -186,3 +187,20 @@ def test_steady_counts_every_request_that_failed(site: tuple[str, dict[str, bool
     assert 0 < sum(wrong.values()) < count
     assert all(said.endswith(": 502") for said in wrong)
     assert steady.ask("http://127.0.0.1:1", "t", "GET", "/") == "ConnectionRefusedError"
+
+
+@pytest.mark.parametrize(
+    ("config", "log"),
+    [
+        ("deploy/compose/edge.conf", "without_api_path"),
+        ("frontend/nginx/default.conf.template", "api_without_path"),
+    ],
+)
+def test_no_log_in_front_of_the_api_holds_its_paths(config: str, log: str) -> None:
+    """A path can hold the random key of an application draft."""
+    text = (ROOT / config).read_text()
+    [written] = re.findall(rf"log_format {log} ([^;]+);", text)
+    assert "$request_method" in written
+    assert not re.search(r"\$(request|request_uri|uri|http_referer)\b", written)
+    used = re.findall(r"access_log /var/log/nginx/access\.log (\w+);", text)
+    assert used == [log]

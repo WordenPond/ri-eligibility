@@ -2,6 +2,7 @@
 docs/architecture/snap-answers.md."""
 
 import uuid
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -148,18 +149,18 @@ def test_a_resource_ends_with_all_its_owners(family: Family) -> None:
 @pytest.mark.parametrize(
     ("ended_on", "version", "problem", "status"),
     [
-        (FILED, True, "ended_before_it_began", 422),
-        (None, False, "record_changed", 409),  # today, when the test runs
+        (lambda: FILED, True, "ended_before_it_began", 422),
+        (today, False, "record_changed", 409),
     ],
 )
 def test_an_end_that_can_not_be_so_is_refused(
-    family: Family, ended_on: date | None, version: bool, problem: str, status: int
+    family: Family, ended_on: Callable[[], date], version: bool, problem: str, status: int
 ) -> None:
     family.file()
     (bill,) = [r for r in _of(family, "expenses") if r["answers"]["type"] == "rent"]
     end = {
         "version": bill["version"] if version else str(uuid.uuid4()),
-        "ended_on": (ended_on or today()).isoformat(),
+        "ended_on": ended_on().isoformat(),
         "reported_on": today().isoformat(),
     }
     found = _post(family, f"expenses/{bill['record_id']}/end", end, status)

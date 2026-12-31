@@ -46,7 +46,7 @@ from typing import Any
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (register every model for db_session cleanup)
@@ -54,6 +54,7 @@ from app.core.audit import ActorType, AuditContext, Purpose, acting_as
 from app.core.auth import TokenVerifier
 from app.core.config import get_settings
 from app.db.base import Base
+from app.facts import REGISTRY
 from app.facts.registry import FactTypeRegistry
 from app.main import create_app
 from app.services import (
@@ -65,6 +66,7 @@ from app.services import (
     status_data,
 )
 from app.services.facts import SyncResult, sync_registry
+from app.services.parameters import load_parameters
 from tests.auth_helpers import AUDIENCE, ISSUER
 from tests.clock import wait_out_midnight
 from tests.db_helpers import DemoMode, RegisterFacts
@@ -280,25 +282,102 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         admin.dispose()
 
 
+# -- what every test starts with: the fact types and the reviewed figures --------------------
+#
+# Every test starts with the whole fact-type registry and the repository's figures as reviewed
+# (tests/figures.py) on record, as a deployment has them. They are planted once a process and
+# kept: loading them for each test took a quarter of a second, in hundreds of tests. A test
+# that changes them (loads drafts or figures of its own, registers types of its own) is followed
+# by a purge of everything and a new planting, so the next test starts with them all the same.
+# A test that needs the stores empty asks for ``empty_stores``.
+
+_SEEDED = frozenset({"fact_type", "parameter_load", "parameter_value"})
+_planted: dict[str, str] = {}  # the fingerprint of the seeded tables as this process planted them
+
+
+def _tables(*, keep: frozenset[str] = frozenset()) -> str:
+    return ", ".join(
+        t.fullname
+        for t in Base.metadata.sorted_tables
+        if not t.name.startswith("zz_test_") and t.name not in keep
+    )
+
+
+def _fingerprint(conn: Connection) -> str:
+    """Everything in the seeded tables, rows and all, as one hash: any insert or change shows."""
+    parts = " || '|' || ".join(
+        f"coalesce((SELECT string_agg(t::text, ',' ORDER BY t::text) FROM {name} t), '')"
+        for name in sorted(_SEEDED)
+    )
+    found = conn.execute(text(f"SELECT md5({parts})")).scalar_one()
+    return str(found)
+
+
+def _purge_and_plant(owner: Engine) -> None:
+    """Empty every table, then plant the fact types and the reviewed figures, as the owner."""
+    from tests.figures import reviewed_figures
+
+    with owner.begin() as conn:
+        conn.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+        conn.execute(text(f"TRUNCATE {_tables()}"))
+        # No audit context: neither writes an audit event, and a test that left the settings in
+        # production (some do, to see a command refuse) would have a testing one refused.
+        with Session(bind=conn) as s:
+            sync_registry(s, REGISTRY)
+            load_parameters(s, reviewed_figures(), source_ref="test-seed")
+            s.flush()
+        _planted["print"] = _fingerprint(conn)
+
+
+def _purge(owner: Engine) -> None:
+    """After a test: every table but the seeded ones, unless the test changed those too."""
+    with owner.begin() as conn:
+        if _fingerprint(conn) == _planted.get("print"):
+            conn.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+            conn.execute(text(f"TRUNCATE {_tables(keep=_SEEDED)}"))
+            return
+    _purge_and_plant(owner)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def planted() -> None:
+    """Plant the seed in this process's database before its first test."""
+    owner = create_engine(_psycopg(get_settings().owner_database_url))
+    try:
+        _purge_and_plant(owner)
+    finally:
+        owner.dispose()
+
+
+@pytest.fixture
+def empty_stores(owner_session: Session) -> None:
+    """No fact types and no figures on record, for a test of the stores themselves or of what
+    happens without them. ``db_session``'s purge plants them again afterwards."""
+    owner_session.execute(text("SET LOCAL rie.allow_purge = 'on'"))
+    owner_session.execute(text(f"TRUNCATE {_tables()}"))
+    owner_session.commit()
+
+
 @pytest.fixture
 def db_session() -> Iterator[Session]:
     """A session on the migrated test database **as the API's least-privilege role**, so a
     missing grant fails a test. Tests commit freely (evidence needs distinct transaction times);
-    afterwards the owner purges every model table (the API role cannot)."""
+    afterwards the owner purges every model table (the API role cannot), and the seeded fact
+    types and figures are as they were at the start (``_purge``)."""
     settings = get_settings()
     engine = create_engine(_psycopg(settings.database_url))
     owner = create_engine(_psycopg(settings.owner_database_url))
-    tables = ", ".join(
-        t.fullname for t in Base.metadata.sorted_tables if not t.name.startswith("zz_test_")
-    )
+    with owner.connect() as conn:
+        if _fingerprint(conn) != _planted.get("print"):
+            engine.dispose()
+            owner.dispose()
+            pytest.fail("the seeded fact types and figures are not as planted (tests/conftest.py)")
     try:
         with Session(engine, expire_on_commit=False) as s:
             yield s
             s.rollback()
     finally:
-        with owner.begin() as conn:
-            conn.execute(text("SET LOCAL rie.allow_purge = 'on'"))
-            conn.execute(text(f"TRUNCATE {tables}"))
+        _purge(owner)
         engine.dispose()
         owner.dispose()
 

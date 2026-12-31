@@ -18,23 +18,20 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.person import IdentifierType, PersonIdentifier
 from app.notices.snap import RHODE_ISLAND
 from app.services import magi_verification
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService, current_attributes, sync_registry
+from app.services.facts import PersonFactService, current_attributes
 from app.services.income_data import (
     IncomeDataRefusedError,
     IncomeFound,
     SyntheticIncomeData,
     get_income_data_client,
 )
-from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
-from tests.figures import reviewed_figures
 from tests.test_magi_applications import FILED, URL, alone, body
 
 pytestmark = pytest.mark.db
@@ -46,10 +43,7 @@ DIGITS = "900123456"
 
 @pytest.fixture
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture

@@ -181,9 +181,13 @@ function LoadDashboard() {
     getWorkerActivity({ since, until }, token),
   );
   return (
-    <Loaded query={query} loading={t('supervisor.loading')} problem={problem}>
-      {(activity) => <Dashboard activity={activity} />}
-    </Loaded>
+    <>
+      <Loaded query={query} loading={t('supervisor.loading')} problem={problem}>
+        {(activity) => <Dashboard activity={activity} />}
+      </Loaded>
+      {/* Refused days must not take away the form that changes them. */}
+      {query.isError && <PeriodForm since={since ?? ''} until={until ?? ''} />}
+    </>
   );
 }
 

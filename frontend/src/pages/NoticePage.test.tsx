@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
+import { todayInRhodeIsland } from '../lib/format';
 import { DECISION_ID, notice } from '../test/decisions';
 import { ASSISTER, renderApp, respond, stubApi, WORKER } from '../test/intake';
 import { axeViolations } from '../test/render';
@@ -198,8 +199,32 @@ describe('recording that the notice was given', () => {
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]).toMatchObject({
       url: `/api${GIVEN}`,
-      body: { language: 'en', method: 'by_mail' },
+      body: { language: 'en', method: 'by_mail', given_on: todayInRhodeIsland() },
     });
+    expect(await screen.findByRole('status')).toHaveTextContent('Recorded as given on');
+  });
+
+  it('records the day a notice was mailed, which can be before today, never after', async () => {
+    const { posts } = stubApi({
+      permissions: WORKER,
+      post: () => respond(201, delivery('by_mail')),
+      get: { ...noticePaths(), [GIVEN]: () => respond(200, []) },
+    });
+    renderApp(PATH);
+    await screen.findByRole('article');
+    const day = screen.getByLabelText('Day it was given');
+    expect(day).toHaveValue(todayInRhodeIsland());
+    await userEvent.clear(day);
+    await userEvent.type(day, '2999-01-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('today or earlier');
+    expect(posts()).toHaveLength(0);
+    await userEvent.clear(day);
+    await userEvent.type(day, '2026-01-05');
+    await userEvent.click(screen.getByRole('button', { name: 'Record as given' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]?.body).toMatchObject({ given_on: '2026-01-05' });
+    expect(await screen.findByRole('status')).toHaveTextContent('January 5, 2026');
   });
 
   it.each([
@@ -430,7 +455,12 @@ describe('copies for authorized representatives (#42)', () => {
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Record this copy as given' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(posts()[0]?.body).toEqual({ language: 'en', method: 'in_person', representative: REP });
+    expect(posts()[0]?.body).toEqual({
+      language: 'en',
+      method: 'in_person',
+      given_on: todayInRhodeIsland(),
+      representative: REP,
+    });
   });
 
   it('lists a copy given, by whom it was for', async () => {

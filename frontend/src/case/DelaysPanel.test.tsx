@@ -75,7 +75,8 @@ function onHearing(delays: Delay[] = [], post = () => respond(201, OF_SNAP)) {
     permissions: [...WORKER, 'hearing:record'],
     post,
     get: {
-      [`/v1/hearings/${HEARING}`]: () => respond(200, { request, schedule: null, decision: null }),
+      [`/v1/hearings/${HEARING}`]: () =>
+        respond(200, { request, schedule: null, decision: null, written: [], reopenings: [] }),
       [`/v1/hearings/${HEARING}/delays`]: () => respond(200, { ...OF_SNAP, delays }),
     },
   });
@@ -154,6 +155,8 @@ describe('why a Medicaid application is late', () => {
     const { posts } = onApplication({ delays: [OPEN] });
     await screen.findByLabelText('Why it is late');
     await press(/^Recorded in error/);
+    expect(posts()).toHaveLength(0);
+    await press(/^Yes: Recorded in error/);
     await screen.findByText('None recorded.');
     expect(posts()[0]?.url).toBe(`/api${DELAYS}/d1/retraction`);
   });
@@ -168,6 +171,7 @@ describe('why a Medicaid application is late', () => {
     onApplication({ delays: [OPEN], post: () => respond(status, body) });
     await screen.findByLabelText('Why it is late');
     await press(/^Recorded in error/);
+    await press(/^Yes: Recorded in error/);
     expect(await screen.findByRole('alert')).toHaveTextContent(words);
     expect(screen.queryByText('Recorded.')).not.toBeInTheDocument();
   });
@@ -196,6 +200,15 @@ describe('a SNAP hearing the household had postponed', () => {
       body: { reason: 'postponement', began_on: '2026-11-10', ended_on: '2026-11-20' },
     });
     expect(screen.getByRole('button', { name: /^Recorded in error/ })).toBeInTheDocument();
+  });
+
+  it('is not sent without the day it was put off to', async () => {
+    const { posts } = onHearing([]);
+    await userEvent.selectOptions(await screen.findByLabelText('Why it is late'), 'postponement');
+    await userEvent.type(screen.getByLabelText('The day the hearing was set for'), '2026-11-10');
+    await press('Record the delay');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
   });
 
   it('is in Spanish too', async () => {

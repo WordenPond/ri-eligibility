@@ -75,10 +75,10 @@
     "myRecords": "My records",
     "supervisor": "Supervisor's dashboard",
     "organizations": "Organizations",
+    "plans": "Managed care plans",
     "magi": "Medicaid for children, parents and adults",
     "reports": "Reports",
-    "accessHistory": "Access history",
-    "plans": "Managed care plans"
+    "accessHistory": "Access history"
   },
   "intake": {
     "title": "SNAP application",
@@ -328,7 +328,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "state": "Enter the two letters of the state, such as RI.",
       "zip": "Enter the five digits of the ZIP code.",
       "samePerson": "Choose two different people.",
@@ -351,7 +351,8 @@
       "tooLong": "Use 25 characters or fewer.",
       "npi": "Enter the ten digits of the NPI, or leave it empty.",
       "signatureNeeded": "Type your name to sign",
-      "attestNeeded": "Agree to the statement to sign"
+      "attestNeeded": "Agree to the statement to sign",
+      "bornAfterApplication": "Enter a birth date on or before the date of application."
     },
     "failure": {
       "signedOut": "Your sign-in expired, so the application was not recorded. Signing in again erases what you entered here.",
@@ -477,7 +478,8 @@
       "signedOut": "You were signed out, so it was not saved. Sign in again; what you typed is still here.",
       "forbidden": "Your account cannot save applications.",
       "unknown": "It may not have been saved: there was no answer. What you typed is still here. Try again.",
-      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away."
+      "another": "You already have another application saved to finish later. Open this page again to continue that one or throw it away.",
+      "masked": "It was not saved: a Social Security number that shows only its last digits was changed in part. Keep it as it was, or type the whole number. What you typed is still here."
     },
     "representativePrograms": {
       "medicaid": "Medicaid",
@@ -968,7 +970,7 @@
       "futureDate": "Enter a date that is not in the future.",
       "year": "Check the year.",
       "amount": "Enter an amount in dollars, such as 1250.50. Use a period for cents.",
-      "hours": "Enter hours in a week, from 0 to 168, such as 20 or 12.5.",
+      "hours": "Enter hours in a week, more than 0 and at most 168, such as 20 or 12.5.",
       "count": "Enter a whole number from 0 to 200.",
       "share": "Enter a percentage above 0 and up to 100, such as 50.",
       "state": "Enter two letters, such as RI.",
@@ -1212,7 +1214,14 @@
       "refused": "Nothing was decided. The system did not accept this request.",
       "unknown": "We could not confirm that the decision was recorded. You can decide again: every decision is recorded separately.",
       "reconsideration_over": "Nothing was decided. The renewal form could be sent only within 90 days after the coverage ended, and nothing shows it came by then. A new application is needed. If it did come in time, give the day it was received.",
-      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today."
+      "invalid_date": "Nothing was decided. The day the renewal form was received cannot be after today.",
+      "before_new_period": "Nothing was decided. This application renews a certification period that has not ended yet: decide the month after it ends, or a later one.",
+      "same_as_before": "Nothing was decided. An earlier decision already made this same change, and its notice is the one to give.",
+      "parameters_missing": "Nothing was decided. One of the figures this decision needs is not on record for that month.",
+      "income_not_taken": "Nothing was decided. Some income on record can't be counted by this program's rules here yet, so a worker has to decide it.",
+      "resource_not_taken": "Nothing was decided. Something on record is owned together with someone who is not on this application.",
+      "before_application": "Nothing was restored. The application covers only its own month and the months after it.",
+      "not_a_month": "Nothing was done. Give a month by its first day."
     },
     "leaveOutRecords": "This leaves out whole records, also the answers on them that are proved. If one answer still waits for its proof and the others are proved, take that answer back first."
   },
@@ -1267,7 +1276,8 @@
         "unavailable": "The National Accuracy Clearinghouse could not be reached. Try again later.",
         "before_query": "The date resolved cannot be before the match was found.",
         "in_future": "Say when it was resolved, not when it will be.",
-        "error": "The resolution could not be recorded."
+        "error": "The resolution could not be recorded.",
+        "choose": "Choose whether it is the same person first."
       }
     },
     "notice": {
@@ -1412,7 +1422,18 @@
       "parameters_missing": "There is no notice, because one of the figures it needs was not on record. Once it is, decide again.",
       "would_end_coverage": "There is no notice yet: this decision would end or reduce coverage that was granted, and that waits for Medicaid notices of such a change.",
       "other": "There is no notice of this decision.",
-      "not_a_representative": "Nobody with this designation gets a copy of this notice."
+      "not_a_representative": "Nobody with this designation gets a copy of this notice.",
+      "no_day_set": "There is no notice yet, because no day is set for the hearing.",
+      "place_missing": "There is no notice yet: it has to say where the hearing is, or how it is held. Record the day again, with the place.",
+      "already_decided": "The hearing is over, so there is no day to tell.",
+      "hearing_not_decided": "There is no notice yet, because the hearing is not decided.",
+      "decision_not_written": "There is no notice yet: the hearing officer has not written the decision.",
+      "not_translated": "The hearing officer's decision is not written in this language yet. Choose another language, or ask the hearing officer to add it.",
+      "not_certified": "There is no notice: the household is not certified today, so no period is ending.",
+      "given_with_approval": "There is no separate notice: a household certified for one or two months was told when its period ends in its approval.",
+      "not_migrant": "There is no reminder letter: only a household certified as migrant or seasonal farmworkers gets one.",
+      "no_missed_interview": "There is no notice: no interview was missed since the last one held, or none is needed.",
+      "uses_federal_tax_information": "There is no printed notice: this decision used federal tax information, which a notice may not repeat."
     },
     "waits": {
       "reduction": "The benefits stay as they are until you record here that the household was given this notice. Then they go down on {{date}}.",
@@ -1440,8 +1461,11 @@
         "error": "It could not be recorded. Please try again.",
         "outsideWindow": "This notice can be given only in the month before the last month of the certification period (7 CFR 273.14(b)(1)(i)).",
         "beforeMissed": "This notice is given on or after the day of the interview the household missed (7 CFR 273.2(e)(3)).",
-        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e))."
-      }
+        "outsideReminderMonth": "This letter is given only in the 12th month of the certification period (218-RICR-20-00-1 section 1.13.1(A)(1)(e)).",
+        "givenOn": "Give the day the notice was handed over or mailed: today or earlier."
+      },
+      "onLabel": "Day it was given",
+      "recorded": "Recorded as given on {{date}}."
     },
     "expiration": {
       "title": "Notice that the certification period ends",
@@ -1486,8 +1510,16 @@
         "not_an_application": "A hearing can only be asked on a decision about an application.",
         "not_about_person": "The decision is not about this person.",
         "future_date": "The request date cannot be in the future.",
-        "error": "This could not be recorded. Please try again."
-      }
+        "error": "This could not be recorded. Please try again.",
+        "missing": "Give the day they asked."
+      },
+      "personLabel": "Who asked",
+      "applicant": "The applicant",
+      "dayLabel": "The day they asked",
+      "dayHint": "The day the request reached the agency, not the day you type it: it decides whether benefits go on, and when the hearing is to be decided by.",
+      "goOnLabel": "Keep the benefits going until the hearing is decided?",
+      "goOnHint": "Yes, unless the household said no. They go on only if it asked in time.",
+      "expedited": "Expedited: to be decided within 7 working days"
     },
     "officer": {
       "title": "Fair hearing",
@@ -1532,15 +1564,124 @@
           "alreadyDecided": "This hearing has already been decided.",
           "redecide_month_required": "A reversal or modification needs the month to redecide.",
           "redecide_month_not_allowed": "Only a reversal or modification redecides the application.",
-          "error": "This could not be recorded. Please try again."
+          "error": "This could not be recorded. Please try again.",
+          "written_decision_required": "Fill in every part of the decision in writing.",
+          "reasons_required": "A dismissal needs its reasons.",
+          "withdrawn_how_required": "Say how the household withdrew.",
+          "no_day_set": "No day was set for the hearing.",
+          "not_held_yet": "The hearing's day has not come yet.",
+          "not_told_in_time": "The household, or its representative, was not given the notice of the hearing in time. Set another day.",
+          "parameters_not_reviewed": "Nobody has reviewed how many days of notice the household has, so this can't be recorded yet.",
+          "already_given": "The notice was already given in this language, so its text can't change."
+        },
+        "notTold": "The household was not given the notice of the hearing in time, or not everyone was. Decide only if the hearing was held all the same.",
+        "noShowNotTold": "The household was not given the notice of the hearing in time, or not everyone was, so its request can't be dismissed for not coming. Set another day.",
+        "withdrawn": {
+          "label": "How the household withdrew",
+          "hint": "By word of mouth, it can take that back for some days after it gets the letter.",
+          "orally": "By word of mouth",
+          "written": "In writing"
         }
-      }
+      },
+      "setFor": "Set for",
+      "conferenceAt": "Adjustment conference: {{at}}",
+      "notSet": "No day set yet",
+      "decideBy": "To be decided by",
+      "onHold": "Not known while a delay goes on",
+      "noLimit": "The time limit is not on record",
+      "expedited": "expedited"
     },
     "list": {
       "title": "Hearings on this decision",
       "loading": "Loading the hearings…",
       "error": "The hearings could not be loaded.",
       "asked": "Asked for on {{date}}"
+    },
+    "schedule": {
+      "title": "Set the day",
+      "change": "Change the day",
+      "about": "The latest day recorded is the one that counts. Once it is recorded, give the household the notice of it.",
+      "day": "Day",
+      "time": "Time",
+      "timeHint": "In Rhode Island.",
+      "place": "Where, or how it is held",
+      "conference": "This is an adjustment conference, not the hearing itself",
+      "submit": "Record the day",
+      "saved": "Recorded.",
+      "problem": {
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "notFound": "There is no such hearing.",
+        "already_decided": "This hearing has already been decided.",
+        "missing": "Give the day and the time.",
+        "error": "This could not be recorded. Check the day and the time, and try again.",
+        "less_notice_not_allowed": "Only a SNAP household can ask for less notice."
+      },
+      "placeHint": "The notice can't be given without it: an address, or for one by telephone, the number to call.",
+      "lessNotice": "The household asked for less notice, to have the hearing sooner"
+    },
+    "notices": {
+      "title": "Telling the household",
+      "back": "Back to the hearing",
+      "by": "To be given by {{date}}.",
+      "copies_one": "One representative still has to get a copy.",
+      "copies_other": "{{count}} representatives still have to get a copy.",
+      "scheduled": {
+        "page": "Notice of the hearing",
+        "open": "Notice of the hearing",
+        "given": "The household was told of the day on {{date}}.",
+        "owed": "The household was not told of the day yet.",
+        "late": "The notice was not given to everyone by {{date}}, as the rules ask. Set another day, unless the household agrees to go ahead: if nobody comes, the request can't be dismissed for it."
+      },
+      "decision": {
+        "page": "Notice of how the hearing ended",
+        "open": "Notice of how it ended",
+        "given": "The household was told how it ended on {{date}}.",
+        "owed": "The household was not told how it ended yet.",
+        "late": "The letter was not given to everyone by {{date}}. Give it now."
+      }
+    },
+    "written": {
+      "title": "The decision in writing",
+      "language": "Language it is written in",
+      "about": "The notice quotes this word for word, so write it for the household, in plain words. It is needed in each language the notice is given in, translated by a person. Leave an empty line between paragraphs.",
+      "effect": "What it means for the household",
+      "effectHint": "What happens with its benefits, and from when.",
+      "facts": "Findings of fact",
+      "factsHint": "What you found to be true.",
+      "conclusions": "Reasons",
+      "conclusionsHint": "Why you decide this way: how the rules apply to those facts.",
+      "evidence": "Evidence",
+      "evidenceHint": "The documents and testimony that it rests on.",
+      "regulations": "Rules",
+      "regulationsHint": "The laws and regulations that it applies.",
+      "missing": "It is not written in every language yet. A notice can't be given in a language that is missing.",
+      "add": "Write it in another language, or correct it",
+      "submit": "Record the text"
+    },
+    "reopen": {
+      "day": "The day they asked",
+      "until": "It can until {{date}}.",
+      "reinstated": {
+        "title": "The household wants its hearing after all",
+        "about": "A SNAP household that withdrew by word of mouth can take that back. The days to decide the hearing start again on the day it asked.",
+        "submit": "Record that the hearing goes on",
+        "done": "The household withdrew its request, and took that back on {{date}}."
+      },
+      "good_cause": {
+        "title": "Good cause for not coming",
+        "about": "If the household had good cause, the dismissal is canceled and the hearing needs another day. The time limit does not start again.",
+        "submit": "Cancel the dismissal",
+        "done": "The household had good cause for not coming, as it told on {{date}}. The dismissal was canceled."
+      },
+      "problem": {
+        "missing": "Give the day they asked.",
+        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+        "forbidden": "Your account is not allowed to record this.",
+        "asked_on_out_of_range": "The day they asked is between the day the hearing ended and today.",
+        "not_over": "The hearing already goes on.",
+        "error": "This could not be recorded. Please try again."
+      }
     }
   },
   "delays": {
@@ -1635,99 +1776,6 @@
       "already_received": "The day it came is on record already. If it is wrong, mark it as recorded in error and record it again.",
       "error": "This could not be recorded. Check the days and try again."
     }
-  },
-  "checks": {
-    "title": "Checks and proof",
-    "askTitle": "Ask electronic sources",
-    "askAbout": "Everyone on this application who gave a Social Security number is asked about. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
-    "monthLabel": "Ask for",
-    "monthHint": "For the month that renews someone’s coverage, asking begins the renewal.",
-    "ask": {
-      "wages": "Ask about income (wage data)",
-      "income": "Ask about income (wage data and Social Security)",
-      "asset": "Ask about bank accounts",
-      "status": "Ask about citizenship and immigration status"
-    },
-    "source": {
-      "income": "Income",
-      "asset": "Bank accounts",
-      "status": "Citizenship and immigration status"
-    },
-    "asked_one": "{{check}}: {{count}} person was asked about.",
-    "asked_other": "{{check}}: {{count}} people were asked about.",
-    "found_one": "{{count}} had a record.",
-    "found_other": "{{count}} had a record.",
-    "confirmed_one": "{{count}} was confirmed.",
-    "confirmed_other": "{{count}} were confirmed.",
-    "withoutSsn_one": "{{count}} person could not be asked about, because no Social Security number is on record.",
-    "withoutSsn_other": "{{count}} people could not be asked about, because no Social Security number is on record.",
-    "next": "Decide again to use it.",
-    "proofTitle": "Record proof",
-    "proofAbout": "Record this only once you have documents for all of it. It counts for everything of that kind the person reported as of the application date and has not proved yet.",
-    "proofLabel": "What the documents prove",
-    "proof": {
-      "income": "Income, such as pay stubs or an award letter",
-      "resource": "Resources, such as a bank statement or a deed",
-      "status": "Citizenship or immigration status"
-    },
-    "proofPerson": "Whose",
-    "proofSubmit": "Record the proof",
-    "whyTitle": "Record why income differs",
-    "whyAbout": "When the income found differs from the income reported, one of these explanations can settle it (210-RICR-30-00-5 §5.10).",
-    "whyLabel": "The explanation given",
-    "whyPerson": "Who gave it",
-    "whySubmit": "Record the explanation",
-    "saved": "Recorded. Decide again to use it.",
-    "missing": "Choose an answer to both questions.",
-    "problem": {
-      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
-      "forbidden": "Your account is not allowed to record this.",
-      "notFound": "This application, or this person on it, is no longer on record. Reload the page.",
-      "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
-      "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
-      "error": "This could not be recorded. Try again.",
-      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment."
-    }
-  },
-  "engagement": {
-    "title": "Work and community engagement",
-    "about": "From January 2027, adults 19 to 64 have to show it or be excluded from it (42 CFR 435.550 to 435.560). Record what someone told you or sent. This decides nothing.",
-    "person": "Whom it is about",
-    "sourceLabel": "How you know",
-    "source": {
-      "self_attested": "They said so",
-      "document": "A document shows it",
-      "caseworker": "I found it in another record"
-    },
-    "notAsked": "Not asked",
-    "monthTitle": "What someone did in a month",
-    "monthAbout": "A month is recorded as a whole. If you record a month again, it replaces everything recorded for it before.",
-    "month": "Month",
-    "work_hours": "Hours of work in the month",
-    "community_service_hours": "Hours of community service in the month",
-    "work_program_hours": "Hours in a work program in the month",
-    "education": "School",
-    "credit_hours": "Credit hours",
-    "class_hours": "Hours in class in the month",
-    "hardship": "Short-term hardships in the month",
-    "monthSubmit": "Record this month",
-    "exclusionsTitle": "Why it may not apply to someone",
-    "exclusionsAbout": "An answer left as “not asked” keeps what is on record.",
-    "exclusion": {
-      "former_foster_youth": "Are they a former foster youth?",
-      "caregiver": "Do they care for a child 13 or younger, or for a person with a disability?",
-      "disabled_veteran": "Are they a veteran with a disability rated as total?",
-      "medically_frail": "Are they medically frail, for example with a disability, a substance use disorder, or a serious mental illness or medical condition?",
-      "tanf_compliant": "Do they meet the work rules of RI Works?",
-      "treatment_program": "Are they in a drug or alcohol treatment program?",
-      "postpartum": "Did they recently have a baby?",
-      "seasonal_worker": "Do they work seasonally?"
-    },
-    "exclusionsSubmit": "Record these answers",
-    "missing": "Say whom it is about, how you know, and which month.",
-    "missingWho": "Say whom it is about and how you know.",
-    "nothingSaid": "Give at least one answer.",
-    "badHours": "Give hours as a number, such as 80 or 12.5. A month has at most 744 hours, and credit hours are at most 60."
   },
   "explain": {
     "title": "How it was decided",
@@ -3191,7 +3239,7 @@
       "title": "Decide an application for long-term services and supports",
       "signedOut": "Sign in to decide an application for long-term services and supports. This page is for eligibility staff.",
       "what": "The rules of long-term services and supports are applied to what is on record, for the applicant, and the result is recorded with the patient share beside it. A recorded decision never changes. When more is known, you can decide again.",
-      "notApplying": "{{name}}, spouse, not applying. Their income and resources count toward what the applicant keeps and pays, wherever they live.",
+      "spouseNotApplying": "{{name}}, spouse, not applying. Their income and resources count toward what the applicant keeps and pays, wherever they live.",
       "month": {
         "hint": "A month before the application is decided only if the application asked for it, and the decision says when a month is too early."
       },
@@ -3199,7 +3247,8 @@
         "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of long-term services and supports this decision needs, such as income limits, before they can be used.",
         "rules_not_in_force": "Nothing was decided. This system has no rules of long-term services and supports for the date of this application.",
         "expense_not_monthly": "Nothing was decided. A cost on record isn't monthly, so the patient share can't use it. Record it as a monthly cost."
-      }
+      },
+      "notApplying": "{{name}}, spouse, not applying. Their income and resources count toward what the applicant keeps and pays, wherever they live."
     },
     "result": {
       "title": "Decision on long-term services and supports",
@@ -3335,43 +3384,6 @@
         "facility_npi": "The facility's NPI (optional)",
         "facility_npiHint": "Its National Provider Identifier: ten digits. Leave it empty if you don't have it."
       }
-    }
-  },
-  "magi": {
-    "list": {
-      "title": "Applications for Medicaid for children, parents, pregnant people and adults",
-      "signedOut": "Sign in to find an application for Medicaid for children, parents, pregnant people and adults. This page is for eligibility staff."
-    },
-    "decide": {
-      "title": "Decide an application for Medicaid for children, parents, pregnant people and adults",
-      "signedOut": "Sign in to decide an application for Medicaid for children, parents, pregnant people and adults. This page is for eligibility staff.",
-      "what": "The rules of Medicaid for children, parents, pregnant people and adults are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
-      "alsoApplying": "{{name}}, also applying",
-      "notApplying": "{{name}}, not applying. Their income may count, but nobody decides about them.",
-      "month": {
-        "hint": "Decide a later month when something changes, or to renew. Months before the application can’t be decided here, because the application doesn’t ask about them."
-      },
-      "problem": {
-        "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of Medicaid for children, parents, pregnant people and adults this decision needs, such as income limits, before they can be used.",
-        "rules_not_in_force": "Nothing was decided. This system has no rules of Medicaid for children, parents, pregnant people and adults for the date of this application.",
-        "income_not_taken": "Nothing was decided. Some income on record is of a kind, or paid at a time, that these rules can’t count yet."
-      }
-    },
-    "result": {
-      "title": "Decision on Medicaid for children, parents, pregnant people and adults",
-      "outcome": {
-        "pass": "{{name}} can get Medicaid for children, parents, pregnant people and adults for the month, under the rules checked here.",
-        "fail": "{{name}} cannot get Medicaid for children, parents, pregnant people and adults for this month."
-      },
-      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of Medicaid for children, parents, pregnant people and adults that nobody has reviewed yet.",
-      "group": "Coverage group",
-      "eligible": "Groups the person qualifies for",
-      "documentsDue": "Send proof of income by",
-      "statusDue": "Prove citizenship or immigration status by",
-      "engagement": "Work or community engagement",
-      "engagementMonths": "Months looked at for it",
-      "engagementExcluded": "Why that requirement does not apply",
-      "engagementDue": "Answer the notice about it by"
     }
   },
   "person": {
@@ -3520,6 +3532,22 @@
       "codesHint": "Three digits each, separated by spaces or commas.",
       "enrollment": "Programs the State runs outside eligibility",
       "enrollmentIntro": "Recorded from the State's own records, such as the managed care plan file.",
+      "medicare": {
+        "title": "Medicare number",
+        "intro": "The Medicare Beneficiary Identifier, needed to report someone who has Medicare. Once recorded it is never shown again.",
+        "number": "Medicare number",
+        "hint": "11 letters and numbers, as on the Medicare card.",
+        "save": "Record the Medicare number",
+        "recorded": "The Medicare number is recorded.",
+        "unchanged": "That number was already recorded. Nothing changed.",
+        "verified": "It counts as checked.",
+        "unverified": "It counts as what the person said, until checked.",
+        "sources": {
+          "document": "From the Medicare card or a letter from CMS or Social Security",
+          "cms_mma": "From the State's data exchange with CMS",
+          "self_attested": "The person said so"
+        }
+      },
       "residences": {
         "title": "Addresses",
         "none": "No address is recorded.",
@@ -3653,7 +3681,9 @@
         "notFound": "It was not found. It may have ended already.",
         "signedOut": "Your session has ended. Sign in and try again.",
         "forbidden": "You do not have permission to record this.",
-        "error": "It could not be recorded. Please try again."
+        "error": "It could not be recorded. Please try again.",
+        "medicare_number_invalid": "That is not a Medicare number. It has 11 letters and numbers, as on the red, white and blue card.",
+        "medicare_number_in_use": "That Medicare number is recorded for someone else. Check it, or ask a supervisor."
       },
       "values": {
         "plan_type": {
@@ -3842,93 +3872,6 @@
         "notFound": "This person, or the death, is no longer on record. Reload the page.",
         "error": "It could not be recorded. Reload the page to see what is on record, then try again."
       }
-    },
-    "cancel": "Cancel",
-    "renewals": {
-      "title": "Renewals",
-      "intro": "When coverage has to be renewed. SNAP is renewed for the whole household, so it is shown for the person who applied.",
-      "none": "Nothing is due to be renewed.",
-      "due": "{{program}}: renew by {{date}}.",
-      "late": "{{program}}: the period ended on {{date}}, and the renewal is not decided."
-    },
-    "medicareNumber": {
-      "title": "Medicare number",
-      "none": "No Medicare number is on record.",
-      "unverified": "A Medicare number is on record, but not proved.",
-      "verified": "A Medicare number is on record and proved.",
-      "add": "Add the Medicare number",
-      "replace": "Replace the Medicare number",
-      "number": "Medicare number",
-      "hint": "The 11 letters and numbers on the red, white and blue card. It is not shown again once it is recorded.",
-      "source": "How do you know?",
-      "sources": {
-        "document": "I saw the card, or a letter from Medicare or Social Security",
-        "cms_mma": "The State’s data exchange with Medicare",
-        "self_attested": "The person told us"
-      },
-      "save": "Record the number",
-      "changed": "The number was recorded.",
-      "same": "That number was on record already. Nothing changed.",
-      "problem": {
-        "incomplete": "Enter the number and say how you know it.",
-        "medicare_number_invalid": "This is not a Medicare number. Check each letter and number against the card.",
-        "medicare_number_in_use": "This number is on record for someone else. Check the number, and whether the two records are the same person.",
-        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
-        "forbidden": "Your account is not allowed to record this.",
-        "notFound": "This person is no longer on record. Reload the page.",
-        "error": "The number could not be recorded. Try again."
-      }
-    },
-    "death": {
-      "title": "Death",
-      "none": "No death is on record.",
-      "confirmed": "Died on {{date}}. Confirmed.",
-      "unconfirmed": "Reported to have died on {{date}}. Not confirmed, so no coverage ends.",
-      "record": "Record a death",
-      "retract": "The death was reported in error, or a detail is wrong",
-      "about": "If a document or Social Security confirms the death, Medicaid and the Medicare Savings Programs are decided at once for the months after it. The coverage ends once the notice is given. SNAP is not changed: decide it as a change in the household.",
-      "aboutRetract": "This takes the death off the record. Months that were denied because of it are decided again, and coverage can start again. To confirm the death or correct the day, take it back and then record it again.",
-      "diedOn": "Day they died",
-      "reportedBy": "Who reported it",
-      "reporters": {
-        "ssa": "Social Security",
-        "vital_records": "Vital records (death certificate)",
-        "facility": "The facility they lived in",
-        "family": "Family",
-        "other": "Someone else"
-      },
-      "source": "How do you know?",
-      "shownBy": "What shows that it was wrong?",
-      "sources": {
-        "document": "A document, such as a death certificate",
-        "ssa_sves": "Social Security’s data",
-        "collateral_contact": "Someone who knows them told us",
-        "caseworker": "I found it out myself"
-      },
-      "save": "Record the death",
-      "saveRetract": "Take the death off the record",
-      "done": {
-        "recorded": "The death was recorded.",
-        "unconfirmed": "The report was recorded. It is not confirmed, so nothing was decided.",
-        "retracted": "The death was taken off the record.",
-        "nothing": "There was no coverage to decide.",
-        "next": {
-          "recorded": "These months were decided. Open each decision and give its notice: the coverage ends only then.",
-          "retracted": "These months were decided again."
-        },
-        "waiting": "it could not be decided yet. Decide it on the application’s page.",
-        "open": "Open the decision"
-      },
-      "problem": {
-        "incomplete": "Answer every question.",
-        "future_date": "The day cannot be in the future.",
-        "before_birth": "The day is before the date of birth on record. Check both.",
-        "already_recorded": "A death is on record already. Reload the page to see it.",
-        "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
-        "forbidden": "Your account is not allowed to record this.",
-        "notFound": "This person, or the death, is no longer on record. Reload the page.",
-        "error": "It could not be recorded. Reload the page to see what is on record, then try again."
-      }
     }
   },
   "tasks": {
@@ -3997,7 +3940,8 @@
       "reasons": {
         "no_difference": "the household got what it was owed",
         "outside_lookback": "too long ago to restore",
-        "other": "see the restoration record"
+        "other": "see the restoration record",
+        "household_fault": "the household did not report what changed in time"
       }
     },
     "reminders": {
@@ -4015,6 +3959,20 @@
       "date": "Application date",
       "saved": "Last saved",
       "open": "Open the unfinished applications"
+    },
+    "hearings": {
+      "title": "Hearings",
+      "intro": "Fair hearings to schedule or to decide, decisions a hearing officer reversed or modified that still have to be made again, and households still to be told how theirs ended. Decided ones come first, then the soonest to be decided by.",
+      "none": "No hearing is waiting.",
+      "who": "Who asked",
+      "asked": "Asked for on",
+      "waiting": "What it waits for",
+      "schedule": "A day for the hearing.",
+      "decide": "The hearing officer's decision. Set for {{at}}.",
+      "redecide": "A new decision for {{month}}: the hearing officer reversed or modified the first one.",
+      "open": "Open the hearing",
+      "notice": "The household to be told how it ended.",
+      "tellDay": "The household to be told of the day."
     }
   },
   "apply": {
@@ -4109,7 +4067,8 @@
         "business_expenses": "the program can't count a loss yet.",
         "owners": "the program can't count something owned with anyone but a husband or wife at home yet."
       },
-      "open": "Open this application: {{program}}"
+      "open": "Open this application: {{program}}",
+      "noPage": "There is no page to decide this one yet. Keep its number."
     },
     "representatives": {
       "intro": "Optional. Someone the person names to act for them, or a guardian or someone with power of attorney. Leave this step empty if there is nobody.",
@@ -4453,7 +4412,8 @@
       "renewals": "Renewals due (by the day due)",
       "restorations": "Months to restore (by the day decided)",
       "reminders": "Reminder letters to send (by the day due)",
-      "unfinished": "Unfinished applications (by the day filed, or else saved)"
+      "unfinished": "Unfinished applications (by the day filed, or else saved)",
+      "hearings": "Hearings (by the day asked for)"
     },
     "events": {
       "pageTitle": "A worker's actions",
@@ -4501,6 +4461,181 @@
         "fti": "federal tax information",
         "42cfr2": "substance use disorder records"
       }
+    }
+  },
+  "plans": {
+    "title": "Managed care plans",
+    "intro": "The health plans the State sends enrollment files to. Each person enrolled in a plan is recorded on their own page with the plan's number.",
+    "signedOut": "Sign in to set up managed care plans.",
+    "noPermission": "Only a policy administrator may set up managed care plans.",
+    "loading": "Loading plans…",
+    "error": "The plans could not be loaded.",
+    "none": "No plans are set up yet.",
+    "fields": {
+      "plan_id": "The State's plan number",
+      "name": "Name",
+      "fein": "Employer identification number",
+      "trading_partner_id": "Trading partner ID"
+    },
+    "hints": {
+      "plan_id": "Up to 12 letters and numbers. It cannot be changed later.",
+      "name": "Up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Two digits, a dash, then seven digits, such as 00-0000000.",
+      "trading_partner_id": "Up to 15 letters and numbers: who the plan's files are addressed to."
+    },
+    "errors": {
+      "plan_id": "Give the plan's number: up to 12 letters and numbers, with no spaces.",
+      "name": "Give the plan's name: up to 60 letters, numbers, spaces and . , & ' ( ) / -",
+      "fein": "Give the employer identification number as two digits, a dash, then seven digits.",
+      "trading_partner_id": "Give the trading partner ID: up to 15 letters and numbers, with no spaces.",
+      "taken": "Another plan already has this number.",
+      "notFound": "That plan was not found. Reload the page.",
+      "noPermission": "Only a policy administrator may set up managed care plans.",
+      "signedOut": "Your session has ended. Sign in and try again.",
+      "failed": "It could not be saved. Please try again."
+    },
+    "add": {
+      "title": "Add a plan",
+      "submit": "Add the plan",
+      "done": "Plan {{plan}} is added."
+    },
+    "change": {
+      "column": "Change",
+      "open": "Change {{plan}}",
+      "title": "Change plan {{plan}}",
+      "submit": "Save the changes",
+      "cancel": "Cancel",
+      "done": "Plan {{plan}} is changed."
+    }
+  },
+  "checks": {
+    "title": "Checks and proof",
+    "askTitle": "Ask electronic sources",
+    "askAbout": "Everyone on this application who gave a Social Security number is asked about. In this system the sources are made up. You see how many people were asked, not what was found; the next decision reads that.",
+    "monthLabel": "Ask for",
+    "monthHint": "For the month that renews someone’s coverage, asking begins the renewal.",
+    "ask": {
+      "wages": "Ask about income (wage data)",
+      "income": "Ask about income (wage data and Social Security)",
+      "asset": "Ask about bank accounts",
+      "status": "Ask about citizenship and immigration status"
+    },
+    "source": {
+      "income": "Income",
+      "asset": "Bank accounts",
+      "status": "Citizenship and immigration status"
+    },
+    "asked_one": "{{check}}: {{count}} person was asked about.",
+    "asked_other": "{{check}}: {{count}} people were asked about.",
+    "found_one": "{{count}} had a record.",
+    "found_other": "{{count}} had a record.",
+    "confirmed_one": "{{count}} was confirmed.",
+    "confirmed_other": "{{count}} were confirmed.",
+    "withoutSsn_one": "{{count}} person could not be asked about, because no Social Security number is on record.",
+    "withoutSsn_other": "{{count}} people could not be asked about, because no Social Security number is on record.",
+    "next": "Decide again to use it.",
+    "proofTitle": "Record proof",
+    "proofAbout": "Record this only once you have documents for all of it. It counts for everything of that kind the person reported as of the application date and has not proved yet.",
+    "proofLabel": "What the documents prove",
+    "proof": {
+      "income": "Income, such as pay stubs or an award letter",
+      "resource": "Resources, such as a bank statement or a deed",
+      "status": "Citizenship or immigration status"
+    },
+    "proofPerson": "Whose",
+    "proofSubmit": "Record the proof",
+    "whyTitle": "Record why income differs",
+    "whyAbout": "When the income found differs from the income reported, one of these explanations can settle it (210-RICR-30-00-5 §5.10).",
+    "whyLabel": "The explanation given",
+    "whyPerson": "Who gave it",
+    "whySubmit": "Record the explanation",
+    "saved": "Recorded. Decide again to use it.",
+    "missing": "Choose an answer to both questions.",
+    "problem": {
+      "signedOut": "Your sign-in expired, so nothing was recorded. Sign in again and try once more.",
+      "forbidden": "Your account is not allowed to record this.",
+      "notFound": "This application, or this person on it, is no longer on record. Reload the page.",
+      "refused": "Nothing was asked or recorded. The made-up sources only take made-up Social Security numbers, and are never asked in production.",
+      "nothing_to_prove": "Nothing was recorded. This person has nothing of this kind waiting for proof.",
+      "error": "This could not be recorded. Try again.",
+      "being_changed": "Someone else is recording or deciding this application right now. Nothing was recorded. Try again in a moment."
+    }
+  },
+  "engagement": {
+    "title": "Work and community engagement",
+    "about": "From January 2027, adults 19 to 64 have to show it or be excluded from it (42 CFR 435.550 to 435.560). Record what someone told you or sent. This decides nothing.",
+    "person": "Whom it is about",
+    "sourceLabel": "How you know",
+    "source": {
+      "self_attested": "They said so",
+      "document": "A document shows it",
+      "caseworker": "I found it in another record"
+    },
+    "notAsked": "Not asked",
+    "monthTitle": "What someone did in a month",
+    "monthAbout": "A month is recorded as a whole. If you record a month again, it replaces everything recorded for it before.",
+    "month": "Month",
+    "work_hours": "Hours of work in the month",
+    "community_service_hours": "Hours of community service in the month",
+    "work_program_hours": "Hours in a work program in the month",
+    "education": "School",
+    "credit_hours": "Credit hours",
+    "class_hours": "Hours in class in the month",
+    "hardship": "Short-term hardships in the month",
+    "monthSubmit": "Record this month",
+    "exclusionsTitle": "Why it may not apply to someone",
+    "exclusionsAbout": "An answer left as “not asked” keeps what is on record.",
+    "exclusion": {
+      "former_foster_youth": "Are they a former foster youth?",
+      "caregiver": "Do they care for a child 13 or younger, or for a person with a disability?",
+      "disabled_veteran": "Are they a veteran with a disability rated as total?",
+      "medically_frail": "Are they medically frail, for example with a disability, a substance use disorder, or a serious mental illness or medical condition?",
+      "tanf_compliant": "Do they meet the work rules of RI Works?",
+      "treatment_program": "Are they in a drug or alcohol treatment program?",
+      "postpartum": "Did they recently have a baby?",
+      "seasonal_worker": "Do they work seasonally?"
+    },
+    "exclusionsSubmit": "Record these answers",
+    "missing": "Say whom it is about, how you know, and which month.",
+    "missingWho": "Say whom it is about and how you know.",
+    "nothingSaid": "Give at least one answer.",
+    "badHours": "Give hours as a number, such as 80 or 12.5. A month has at most 744 hours, and credit hours are at most 60."
+  },
+  "magi": {
+    "list": {
+      "title": "Applications for Medicaid for children, parents, pregnant people and adults",
+      "signedOut": "Sign in to find an application for Medicaid for children, parents, pregnant people and adults. This page is for eligibility staff."
+    },
+    "decide": {
+      "title": "Decide an application for Medicaid for children, parents, pregnant people and adults",
+      "signedOut": "Sign in to decide an application for Medicaid for children, parents, pregnant people and adults. This page is for eligibility staff.",
+      "what": "The rules of Medicaid for children, parents, pregnant people and adults are applied to what is on record, for each person applying, and each result is recorded. A recorded decision never changes. When more is known, you can decide again.",
+      "alsoApplying": "{{name}}, also applying",
+      "notApplying": "{{name}}, not applying. Their income may count, but nobody decides about them.",
+      "month": {
+        "hint": "Decide a later month when something changes, or to renew. Months before the application can’t be decided here, because the application doesn’t ask about them."
+      },
+      "problem": {
+        "parameters_not_reviewed": "Nothing was decided. Someone has to review the figures of Medicaid for children, parents, pregnant people and adults this decision needs, such as income limits, before they can be used.",
+        "rules_not_in_force": "Nothing was decided. This system has no rules of Medicaid for children, parents, pregnant people and adults for the date of this application.",
+        "income_not_taken": "Nothing was decided. Some income on record is of a kind, or paid at a time, that these rules can’t count yet."
+      }
+    },
+    "result": {
+      "title": "Decision on Medicaid for children, parents, pregnant people and adults",
+      "outcome": {
+        "pass": "{{name}} can get Medicaid for children, parents, pregnant people and adults for the month, under the rules checked here.",
+        "fail": "{{name}} cannot get Medicaid for children, parents, pregnant people and adults for this month."
+      },
+      "demo": "This is not a real decision, and nobody is made eligible by it. It was made with figures of Medicaid for children, parents, pregnant people and adults that nobody has reviewed yet.",
+      "group": "Coverage group",
+      "eligible": "Groups the person qualifies for",
+      "documentsDue": "Send proof of income by",
+      "statusDue": "Prove citizenship or immigration status by",
+      "engagement": "Work or community engagement",
+      "engagementMonths": "Months looked at for it",
+      "engagementExcluded": "Why that requirement does not apply",
+      "engagementDue": "Answer the notice about it by"
     }
   },
   "reports": {
@@ -4652,49 +4787,9 @@
     "another": "Look up another person",
     "fromPerson": "See who used this record"
   },
-  "plans": {
-    "title": "Managed care plans",
-    "intro": "The health plans the State sends enrollment files to. Each person enrolled in a plan is recorded on their own page with the plan's number.",
-    "signedOut": "Sign in to set up managed care plans.",
-    "noPermission": "Only a policy administrator may set up managed care plans.",
-    "loading": "Loading plans…",
-    "error": "The plans could not be loaded.",
-    "none": "No plans are set up yet.",
-    "fields": {
-      "plan_id": "The State's plan number",
-      "name": "Name",
-      "fein": "Employer identification number",
-      "trading_partner_id": "Trading partner ID"
-    },
-    "hints": {
-      "plan_id": "Up to 12 letters and numbers. It cannot be changed later.",
-      "name": "Up to 60 letters, numbers, spaces and . , & ' ( ) / -",
-      "fein": "Two digits, a dash, then seven digits, such as 00-0000000.",
-      "trading_partner_id": "Up to 15 letters and numbers: who the plan's files are addressed to."
-    },
-    "errors": {
-      "plan_id": "Give the plan's number: up to 12 letters and numbers, with no spaces.",
-      "name": "Give the plan's name: up to 60 letters, numbers, spaces and . , & ' ( ) / -",
-      "fein": "Give the employer identification number as two digits, a dash, then seven digits.",
-      "trading_partner_id": "Give the trading partner ID: up to 15 letters and numbers, with no spaces.",
-      "taken": "Another plan already has this number.",
-      "notFound": "That plan was not found. Reload the page.",
-      "noPermission": "Only a policy administrator may set up managed care plans.",
-      "signedOut": "Your session has ended. Sign in and try again.",
-      "failed": "It could not be saved. Please try again."
-    },
-    "add": {
-      "title": "Add a plan",
-      "submit": "Add the plan",
-      "done": "Plan {{plan}} is added."
-    },
-    "change": {
-      "column": "Change",
-      "open": "Change {{plan}}",
-      "title": "Change plan {{plan}}",
-      "submit": "Save the changes",
-      "cancel": "Cancel",
-      "done": "Plan {{plan}} is changed."
-    }
+  "confirm": {
+    "question": "This is recorded for good and can't be undone. Go ahead?",
+    "yes": "Yes: {{action}}",
+    "no": "No, go back"
   }
 }

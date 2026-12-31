@@ -45,7 +45,7 @@ What `rie_app` may do:
   table's policy would, but through the index.
 - **Which decisions name someone:** `rie_determinations_naming`, the same kind of function, gives
   the ids of the decisions with facts about a person who isn't the one who applied, and none for
-  someone outside the caller's scope (migration 0040). The decisions themselves are then read under
+  someone outside the caller's scope (migration 0042). The decisions themselves are then read under
   the table's own policy.
 
 The triggers stay as a second layer: they stop even the owner from rewriting evidence or the audit
