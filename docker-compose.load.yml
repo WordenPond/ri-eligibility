@@ -55,6 +55,28 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Measuring waits for it: without, the first request can come before uvicorn listens.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Counts the reports asked for, outside the API's processes (#399). Its own share of the machine,
+  # so that what it takes shows apart from the API's.
+  reports:
+    build:
+      context: ./api
+      target: prod
+    cpus: 1
+    mem_limit: 4g
+    environment:
+      <<: *env
+      ENVIRONMENT: staging
+    command: ["python", "-m", "app.reports.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
 
   tool:
     build:

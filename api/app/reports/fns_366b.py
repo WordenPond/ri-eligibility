@@ -17,7 +17,7 @@ from app.params import ParameterError, ParameterSet
 from app.reports import limits
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
-from app.reports.records import Decision, Records, within
+from app.reports.records import Concluded, Decision, Records, within
 from app.rules.programs.snap.certification import add_months
 from app.schemas.reports import FormOut
 from app.services.parameters import parameter_set
@@ -93,7 +93,7 @@ def fns_366b(session: Session, since: date, until: date, as_of: datetime) -> For
     initial = [d for d in made if d.recertifies is None]
     renewals = [d for d in made if d.recertifies is not None]
     said = records.concluded(d for d in initial if d.passed)
-    expedited = [d for d in initial if said.get(d.id, {}).get("expedited") is True]
+    expedited = [d for d in initial if said.get(d.id, Concluded()).get("expedited") is True]
     lines = Lines(TITLES, TEXTS)
     first = _row(
         lines, "3", initial, lambda d: limits.snap_decision(params, d.application.filed_on)

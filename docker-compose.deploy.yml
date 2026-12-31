@@ -75,6 +75,20 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
+  # Counts the reports supervisors ask for, outside the API's processes (#399,
+  # docs/architecture/reports.md). No port: it only reads and writes the database.
+  reports:
+    image: rie-api:${IMAGE_TAG:-local}
+    environment: *api-env
+    command: ["python", "-m", "app.reports.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
   # Local identity provider with SYNTHETIC test users (keycloak/ri-eligibility-realm.json).
   # Dev mode is fine for local human testing; a real deployment uses the State's IdP.
   keycloak:

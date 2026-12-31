@@ -58,6 +58,14 @@ services:
       timeout: 5s
       retries: 5
 
+  # Counts the reports supervisors ask for, outside the API's processes (#399,
+  # docs/architecture/reports.md): the API's image, role and settings.
+  reports:
+    extends: api
+    command: ["python", "-m", "app.reports.worker"]
+    ports: !reset []
+    healthcheck: !reset {}
+
   # Local identity provider (OIDC). Synthetic test users only; see keycloak/ and
   # docs/architecture/authentication.md. A real deployment uses the State's IdP instead.
   keycloak:

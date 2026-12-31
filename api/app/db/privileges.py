@@ -149,12 +149,17 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "restoration": APP_APPEND,
     # Federal reports as they were run to be submitted (#334, ADR 0012): insert-only totals.
     "report_run": APP_APPEND,
+    # Reports asked for and what the worker counted (#399): insert-only, about nobody.
+    "report_request": APP_APPEND,
+    "report_count": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.
     "eligibility_case": TableGrant(insert=True, update_columns=("status", "renewal_due_date")),
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.
     "fti.fti_determination": APP_APPEND,
+    # What reports read of a determination (#399): written with it, insert-only, like it.
+    "determination_report": APP_APPEND,
 }
 
 # Row-level security (migration 0010): every table above has exactly one policy for APP_ROLE.

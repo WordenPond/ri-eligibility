@@ -148,7 +148,7 @@ deploy-env:
 deploy-local: build deploy-env  ## Build, migrate, start and smoke-test at http://localhost:8080
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
-	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web
+	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api reports keycloak web
 	@# A realm imported before #288 keeps its old sign-in theme (import skips existing realms).
 	@# Cosmetic, so a failure warns instead of stopping the deploy.
 	$(DEPLOY) exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/auth --realm master --user admin --password "$$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null && /opt/keycloak/bin/kcadm.sh update realms/ri-eligibility -s loginTheme=ri-eligibility' \
@@ -203,13 +203,13 @@ undeploy-local: deploy-env ## Stop the local deployment (keeps its database)
 
 load-test: ## Fill a throwaway database with CASES synthetic households and measure every page (docs/architecture/load-test.md)
 	mkdir -p .load
-	$(LOAD) build -q api tool
+	$(LOAD) build -q api reports tool
 	$(LOAD) up -d --wait db
 	$(LOAD) run --rm --entrypoint sh tool -c "alembic upgrade head && python -m app.db.roles && python -m app.facts sync"
 	$(LOAD) run --rm tool examples
 	$(LOAD) run --rm tool empty
 	$(LOAD) run --rm tool copy 0 $(CASES) --audited $(AUDITED)
-	$(LOAD) up -d api
+	$(LOAD) up -d --wait api reports
 	$(LOAD) run --rm --use-aliases tool measure
 
 load-test-clean: ## Remove the load test's containers and database

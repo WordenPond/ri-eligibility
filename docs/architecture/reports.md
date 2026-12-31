@@ -1,24 +1,55 @@
 # Reports and metrics
 
-#332 to #334, after [ADR 0012](../adr/0012-reporting-package.md) and
-[research 07](../research/07-reporting-requirements.md). Totals for supervisors, counted live from
-the records. Nothing is sent, and no report is a State or federal filing. A read stores nothing; a
-report run to be submitted is kept ([below](#reports-run-to-be-submitted)).
+#332 to #334 and #399, after [ADR 0012](../adr/0012-reporting-package.md) and
+[research 07](../research/07-reporting-requirements.md). Totals for supervisors, counted from the
+records by the `reports` worker when someone asks, and kept. Nothing is sent, and no report is a
+State or federal filing. A report run to be submitted is kept apart, for good
+([below](#reports-run-to-be-submitted)).
 
-| Endpoint | What it gives |
+Each report has a `GET` and a `POST` with the same address:
+
+| Report | Its period | What it gives |
+|---|---|---|
+| `/v1/reports/caseload` | `since&until` | Volume, processing time, approvals and denials, notices and renewals, by program. Our own plain measures |
+| `/v1/reports/fns-366b` | `fiscal_year&quarter` | Lines 3 to 7 of FNS-366B, for a quarter of a federal fiscal year (which begins October 1) |
+| `/v1/reports/performance-indicators` | `year&month` | CMS Performance Indicators 5 and 7 to 12, for a calendar month |
+| `/v1/reports/compliance` | `since&until` | How the time limits in the law were kept, by program. Our own measures |
+| `/v1/reports/eligibility-processing` | `year&month` | CMS Eligibility Processing Data, the monthly report, metrics 1 to 13 |
+| `/v1/reports/eligibility-processing-update` | `year&month` | The same month again, with what became of the renewals then pending |
+
+| Endpoint | What it does |
 |---|---|
-| `GET /v1/reports/caseload?since&until&as_of` | Volume, processing time, approvals and denials, notices and renewals, by program. Our own plain measures |
-| `GET /v1/reports/fns-366b?fiscal_year&quarter&as_of` | Lines 3 to 7 of FNS-366B, for a quarter of a federal fiscal year (which begins October 1) |
-| `GET /v1/reports/performance-indicators?year&month&as_of` | CMS Performance Indicators 5 and 7 to 12, for a calendar month |
-| `GET /v1/reports/compliance?since&until&as_of` | How the time limits in the law were kept, by program. Our own measures |
-| `GET /v1/reports/eligibility-processing?year&month&as_of` | CMS Eligibility Processing Data, the monthly report, metrics 1 to 13 |
-| `GET /v1/reports/eligibility-processing-update?year&month&as_of` | The same month again, with what became of the renewals then pending |
-| `POST /v1/reports/runs` | Runs a federal report and keeps it as it is |
+| `POST` a report, `?as_of` too | Asks for it to be counted, as of now unless `as_of` says otherwise: `202` with the request |
+| `GET` a report, `?as_of` too | The latest count of the period (`as_of` the latest count as of that moment): `200`, with `counted_at` and `preparing` (a newer one is being counted). `202` with the request while the first is counted, `204` when nobody asked |
+| `GET /v1/reports/requests/{id}` | A request: `preparing`, `counted` or `refused` (`count_failed`, `updates_another_report`), and the run it made |
+| `POST /v1/reports/runs` | Asks for a federal report to be run and kept: `202` with the request, whose `run` names it once counted |
 | `GET /v1/reports/runs?before`, `/runs/{id}` | The reports kept, newest first, and one of them |
 | `GET /v1/reports/runs/{id}/worksheet?copy=agency\|others` | One as CSV, to enter it from, or to give to others |
 
-Code: `app/reports/` (`records.py` is shared; one module for each report), `app/schemas/reports.py`,
-`app/routes/reports.py`.
+Code: `app/reports/` (`records.py` is shared; one module for each report; `worker.py` counts),
+`app/services/report_requests.py`, `app/schemas/reports.py`, `app/routes/reports.py`.
+
+## Counted by a worker, and kept
+
+A report reads every decision of its period, and at a State's volumes that takes minutes, not the
+second a page may take ([load-test.md](load-test.md), #399). So the API never counts one. It records
+what was asked for, and the `reports` service counts it (ADR 0012, as changed on 2026-12-31).
+- **`report_request`** (insert-only): the report, its period, `as_of`, whether it is to be kept as a
+  run, which run it updates, who asked and when. Asking again for what is already waiting gives the
+  same request, so a page that is reloaded counts nothing twice. A run to keep is always new.
+- **The worker** (`python -m app.reports.worker`, its own container in every Compose file) takes the
+  oldest requests waiting, one at a time. Each is held by a transaction-level advisory lock, so two
+  workers never count one, and one that stops leaves it to the next. It counts as `report-worker`,
+  for the purpose `reporting`, on behalf of whoever asked, and records the count as written by it in
+  the audit log.
+- **`report_count`** (insert-only): what it counted, the same totals the API used to give, with when
+  it started and finished and the release; or why it couldn't (`count_failed`, logged with the
+  request's id and nothing of the error's message). A count is never replaced: a newer one is
+  another request.
+- **What is kept is totals**, about nobody, as a run is. A count for the screen and a run differ
+  only in that a run is also kept in `report_run`, can be updated, and has a worksheet.
+- A count shows what was on record at its `as_of`. Counting again is a button on the page; nothing
+  counts by itself, and no job runs on a schedule.
 
 Not here: CMS-64, which reports spending this system doesn't have, and files about people (T-MSIS is
 in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-in.md](buy-in.md)).
@@ -29,21 +60,10 @@ in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-i
 `report:run`; only those who hold it see the link in the menu.
 - The period is in the address: days for `caseload` and `compliance` (the last 30 unless chosen), a
   quarter for `fns-366b` and a month for the other two. Only months and quarters that are over are
-  offered, the latest first shown. Each view counts again, as of now; `as_of` can be chosen only through the API.
-- What can't be measured says "Not measured", never zero, with the reason.
-- `caseload` and `compliance` are ours, so their words are in English and Spanish (`reports` in the
-  locale files). The lines of a federal form and their notes are shown as the API gives them, in
-  English and marked so.
-- Every report says that it is no filing, that small numbers must not leave the agency, when it was
-  counted, and what DEMO MODE left out.
-
-## On screen
-
-`/reports` lists the five and `/reports/{name}` shows one (`frontend/src/pages/ReportsPage.tsx`), behind
-`report:run`; only those who hold it see the link in the menu.
-- The period is in the address: days for `caseload` and `compliance` (the last 30 unless chosen), a
-  quarter for `fns-366b` and a month for the other two. Only months and quarters that are over are
-  offered, the latest first shown. Each view counts again, as of now; `as_of` can be chosen only through the API.
+  offered, the latest first shown. The page shows the latest count of the period and when it was
+  counted. "Count this report" (or "Count again, as of now") asks for a new one; while it is counted
+  the page says so and looks again every few seconds, and the count before stays shown.
+  `as_of` can be chosen only through the API.
 - What can't be measured says "Not measured", never zero, with the reason.
 - `caseload` and `compliance` are ours, so their words are in English and Spanish (`reports` in the
   locale files). The lines of a federal form and their notes are shown as the API gives them, in
@@ -64,6 +84,10 @@ in [tmsis.md](tmsis.md), the MMA and buy-in files in [mma.md](mma.md) and [buy-i
 - **Only the rules that decide an application:** `snap.eligibility`, `magi.application`,
   `abd.ead_application`, `ltss.application` and `msp.application`.
 - **Days are days in Rhode Island.**
+- **What a decision concluded, and the SNAP values in its input, are read from
+  `determination_report`** ([determinations.md](determinations.md#what-reports-read)), never from
+  the snapshot or the trace, which take a read from disk each. Only `engagement.py` reads whole
+  traces, of the few decisions whose community engagement was shown.
 
 An application counts once as decided:
 - For SNAP, that is its first approval or denial. For Medicaid, it is the first one for each person
@@ -216,17 +240,18 @@ How it reads what is on record:
 
 ## Who may read them
 
-`report:run`, which only supervisors hold, statewide. A read:
+`report:run`, which only supervisors hold, statewide, to ask for a report and to read it. A read:
 - acts for the purpose `reporting`, whatever purpose the request came with, so it never has access to
   federal tax information (42 CFR 431.302; 7 CFR 272.1(c)(1));
-- is one audit event that names the report, with nobody in it: totals disclose no one;
+- is one audit event that names the report, with nobody in it: totals disclose no one. Asking is
+  one more (`report_request`), and the worker's count another (`report_count`);
 - never returns a person's id, or a row about a person.
 
 **Small numbers are shown.** A supervisor may open every one of these records, so hiding a count
 from them protects nobody. Don't publish these figures as they are: give out a
 [copy for others](#copies-for-others).
 
-Refused with `422`: a form for a period that isn't over (`period_not_over`), an `as_of` without an
+Refused with `422`, when asked for and when read: a form for a period that isn't over (`period_not_over`), an `as_of` without an
 offset (`as_of_needs_offset`) or in the future (`as_of_in_future`), and a caseload or compliance
 period over 92 days (`period_too_long`) or that ends before it starts (`since_after_until`).
 
@@ -239,6 +264,9 @@ policy figures were read, and who ran it. It is no source for any other figure.
 - **Which:** `fns_366b`, `performance_indicators`, `eligibility_processing` and
   `eligibility_processing_update` (`app/reports/forms.py`). Caseload and compliance are our own
   measures, submitted to nobody.
+- **Counted by the worker**, like any report: `POST /v1/reports/runs` checks what it can at once
+  (`404` `run_not_found`, `422` `updates_another_report`) and answers `202` with the request; the
+  request's `run` names the run once it is kept.
 - **`updates`** names the earlier run that this one takes the place of: one of the same report and
   period (`updates_another_report` otherwise), or, for the three-month update, the month's own.
 - **In DEMO MODE** a run is labeled for good, and its worksheet begins by saying it is not to be
@@ -275,11 +303,13 @@ a small count. The copy says so; whoever gives them out has to see to it.
 
 ## Adding a line or a report
 
-- Start from `Records`; never query determinations in a report.
+- Start from `Records`; never query determinations in a report. A conclusion it reads goes in
+  `REPORTED`, with a migration that copies it for the decisions already made.
 - Give it its own definitions, with the citation and a `version`. A changed definition is a new
   version.
 - Legal limits come from `api/params/`, through `app/reports/limits.py`. A form's own bands belong to its module.
-- Add it to `test_no_report_counts_a_demo_decision`.
+- Add it to `test_no_report_counts_a_demo_decision`, and to `REPORTS` in
+  `app/services/report_requests.py`, with a `GET` and a `POST` in `app/routes/reports.py`.
 - For a federal form, add the sums its lines make to `app/reports/forms.py`, or a copy for others gives
   small counts away.
 - A measure or explanation of `compliance` needs its words under `reports.compliance` in both locale

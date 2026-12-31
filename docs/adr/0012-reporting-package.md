@@ -1,6 +1,7 @@
-# 0012. Reports and metrics: counted live from the records, kept as totals
+# 0012. Reports and metrics: counted from the records, kept as totals
 
-- Status: Accepted by the project owner (2026-12-27)
+- Status: Accepted by the project owner (2026-12-27). Changed by the project owner (2026-12-31,
+  #399): reports are counted by a worker when asked for, and kept, no longer live on each read.
 - Date: 2026-12-23
 
 ## Context
@@ -35,14 +36,19 @@ What the system already does, and what limits the choice:
   isn't one of `FTI_PURPOSES`. Its outcome and reason codes are public.
 
 ## Decision
-- **Where it lives: `app/reports/`, in the API.** Not a separate service: that would need its own
-  copy of the data, or its own way around row-level security. Routes stay in `app/routes/`.
+- **Where it lives: `app/reports/`, in the API's code.** Not a separate service: that would need its
+  own copy of the data, or its own way around row-level security. Routes stay in `app/routes/`. The
+  counting runs in its own process, the `reports` worker, from the same image (changed 2026-12-31).
 - **Reports read the records themselves, with queries in SQLAlchemy.** No reporting table about
   people, no warehouse, no database views. They run as the API's own role in an audit context, so
   row-level security holds.
-- **Counted live, each time.** No materialized view and no stored counters, as for the task queues
-  and the supervisor's dashboard (ADR 0011). A State's volumes may need a reporting copy; that waits
-  for hosting (#10).
+- **Counted by a worker when asked for, and kept** (changed 2026-12-31, #399; until then: counted
+  live, each time). Asking records a request; the `reports` worker counts it outside the API's
+  processes and keeps the totals, insert-only, with when they were counted. A page shows the latest
+  count and can ask for another. Nothing counts on a schedule. No materialized view and no stored
+  counters about people: what is kept is a report's totals, about nobody, as a run is. The values a
+  report reads of each decision are kept beside it (`determination_report`), so a count never reads
+  a decision's whole snapshot and trace.
 - **One place says which decisions count.** Every query starts from the same function, which:
   - leaves out every demo;
   - takes only what was recorded by the report's "as of" time;
@@ -103,13 +109,19 @@ What the system already does, and what limits the choice:
 - **Counting a past report again instead of keeping it.** It would need a history of merges and old
   code, and could still differ from what was sent.
 - **One set of metrics for all reports.** The definitions disagree, so some report would be wrong.
+- **Counting live on each read** (this ADR as accepted on 2026-12-27). The load test (#398) found
+  reports taking more than a minute at 300,000 applications, holding every decision of a period in
+  the memory of a process that also serves workers' pages. That is #399.
+- **Counting faster and still live**, in SQL. It makes a count faster, not short: a State's year of
+  decisions is still read on a page's request. It can still be done inside the worker if it is needed.
 
 ## Consequences
 - #332 and #333 start with the shared function and the plain facts, then add definitions. #334 adds
   `report_run` and the worksheets, and should leave out CMS-64, which reports spending.
 - `report_run` needs a `TABLE_PRIVILEGES` entry (insert and read only) and a row-level security
   policy. It is about nobody, so its policy asks only for a context, and the permission is the gate.
-- A live count reads many rows. That is fine at this project's volumes.
+- A count reads many rows. It does so in the worker, never while a page waits; a supervisor sees
+  how old the count shown is.
 - A corrected record changes later counts, never a report already run. The difference between the two
   is what an updated report shows.
 - #332 assumes a `notice.created_at`. There is no such table: a notice is written from its

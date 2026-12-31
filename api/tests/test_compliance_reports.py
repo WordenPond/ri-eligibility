@@ -617,5 +617,6 @@ def test_a_period_that_cannot_be_reported_is_refused(
     api: TestClient, mint: Mint, asked: str, why: str
 ) -> None:
     supervisor = bearer(mint(sub="supervisor-0001", roles=("supervisor",)))
-    refused = api.get(f"/v1/reports/{asked}", headers=supervisor)
-    assert (refused.status_code, refused.json()["detail"]) == (422, why)
+    for method in (api.get, api.post):
+        refused = method(f"/v1/reports/{asked}", headers=supervisor)
+        assert (refused.status_code, refused.json()["detail"]) == (422, why)
