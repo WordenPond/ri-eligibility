@@ -66,9 +66,9 @@ jobs:
         working-directory: api
     services:
       db:
-        # Docker's official image, from its mirror on Amazon ECR Public: pulls from Docker Hub
-        # on shared runners fail when Docker Hub limits them (429 Too Many Requests).
-        image: public.ecr.aws/docker/library/postgres:18
+        # Docker's official image, from Google's mirror of Docker Hub: shared runners run into the
+        # limits of Docker Hub (429 Too Many Requests) and Amazon ECR Public (Data limit exceeded).
+        image: mirror.gcr.io/library/postgres:18
         env:
           POSTGRES_USER: rie
           POSTGRES_PASSWORD: rie_ci_only
@@ -139,9 +139,9 @@ jobs:
         working-directory: api
     services:
       db:
-        # Docker's official image, from its mirror on Amazon ECR Public: pulls from Docker Hub
-        # on shared runners fail when Docker Hub limits them (429 Too Many Requests).
-        image: public.ecr.aws/docker/library/postgres:18
+        # Docker's official image, from Google's mirror of Docker Hub: shared runners run into the
+        # limits of Docker Hub (429 Too Many Requests) and Amazon ECR Public (Data limit exceeded).
+        image: mirror.gcr.io/library/postgres:18
         env:
           POSTGRES_USER: rie
           POSTGRES_PASSWORD: rie_ci_only

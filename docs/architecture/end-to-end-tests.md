@@ -12,6 +12,14 @@ make e2e ARGS="--project=firefox -g SNAP"   # some of them
 **To review a run,** open `e2e/playwright-report/index.html`: each test with its result, video, last
 screenshot and trace. The next run replaces it. None of it is committed.
 
+**On GitHub** they run only when a person starts them: Actions tab, "Browser tests", "Run workflow",
+and the branch. Or `gh workflow run browser-tests.yml --ref <branch>`. Pull requests don't run them and
+no merge waits for them (the project owner, 2026-12-28). Chromium and Firefox run at once, each against
+production images it builds and secrets it makes for that run. The result lines are in the run's
+summary. The report is its artifact `browser-tests-<browser>`, kept 14 days: unpack it and run
+`npx playwright show-report <folder>`, or open its `index.html` (traces need the first). Anyone signed
+in to GitHub can download it, so it is uploaded only once the scan below found it clean.
+
 ## What is tested
 
 | File | Journey |
@@ -27,7 +35,6 @@ screenshot and trace. The next run replaces it. None of it is committed.
 security policy blocks fails it. axe checks each page visited (WCAG 2.1 A and AA).
 
 **Not yet:**
-- Running in CI (#290).
 - A Medicaid approval: the forms can't take every answer these programs need yet, so their decisions
   say that answers are missing. MAGI has no pages of its own yet (#48).
 - A Social Security number recorded after filing. The test says that the person applied for one: the

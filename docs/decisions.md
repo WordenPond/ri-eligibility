@@ -83,6 +83,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-27 | Six design records are accepted as built: rules as cited, dated Python; the thin case; the look and feel; whose records a user may see; the supervisor dashboard; reports and metrics | [ADR 0006](adr/0006-rules-engine.md), [0008](adr/0008-case-continuity.md), [0009](adr/0009-ri-gov-look-and-feel.md), [0010](adr/0010-record-scope.md), [0011](adr/0011-supervisor-dashboard.md), [0012](adr/0012-reporting-package.md) |
 | 2026-12-27 | The work queue: its index of what may be waiting is stored; only supervisors assign work; work is organized by household, across all its programs. A household here is the applicant and everything they file; when someone else in the home files, a supervisor decides | [ADR 0013](adr/0013-stored-work-queue.md) |
 | 2026-12-28 | The browser tests use Playwright in TypeScript, in their own package | [ADR 0014](adr/0014-browser-tests.md) |
+| 2026-12-28 | On GitHub, the browser tests and their videos run only when a person starts them. They are not required for a merge | [end-to-end-tests.md](architecture/end-to-end-tests.md) |
 
 Earlier choices about the design are in the [ADRs](adr/README.md), each with its status.
 
