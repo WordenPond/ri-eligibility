@@ -9,8 +9,8 @@ row-level security, because the array operators aren't leakproof. ``rie_determin
 runs with its owner's rights and returns only ids, and none for someone the caller can't see
 (#20). Reading the decisions themselves is still up to the table's own policy.
 
-Revision ID: 0040
-Revises: 0039
+Revision ID: 0042
+Revises: 0041
 """
 
 from collections.abc import Sequence
@@ -20,8 +20,8 @@ import sqlalchemy as sa
 from alembic import op
 from app.db.privileges import APP_ROLE
 
-revision: str = "0040"
-down_revision: str | None = "0039"
+revision: str = "0042"
+down_revision: str | None = "0041"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

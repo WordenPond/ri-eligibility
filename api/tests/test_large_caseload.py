@@ -97,7 +97,7 @@ def test_decisions_naming_someone_give_ids_in_scope_only(
     setup: tuple[DeterminationService, uuid.UUID],
 ) -> None:
     """The function runs with its owner's rights, past row-level security, so it has to check the
-    context and the scope itself (migration 0040)."""
+    context and the scope itself (migration 0042)."""
     service, applicant = setup
     session = service.session
     secdef, config, public = session.execute(
