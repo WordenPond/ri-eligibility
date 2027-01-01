@@ -85,6 +85,7 @@ from app.models.status import (
     OtherCoverage,
 )
 from app.models.tmsis import MsisCase, MsisId
+from app.models.work import WorkItem, WorkMark, WorkQueue
 from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
@@ -170,6 +171,9 @@ __all__ = [
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "WorkItem",
+    "WorkMark",
+    "WorkQueue",
     "X12Interchange",
     "X12Member",
 ]
