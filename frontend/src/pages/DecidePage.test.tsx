@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import i18n from '../i18n';
 import { APPLICATION, APPROVED, CLOCK, DECISION_ID, OVERDUE_CLOCK } from '../test/decisions';
@@ -424,19 +424,19 @@ describe('deciding for a later month', () => {
   );
 
   it('offers the next twelve months once approved, and sends the first day of one', async () => {
+    // January already in UTC, December still in Rhode Island, whose month it is.
+    vi.useFakeTimers({ now: new Date('2027-01-01T00:07:00Z'), toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
     const { posts } = stub(undefined, past('pass'));
     const { container } = renderApp(PATH);
     await loaded();
     const months = within(choice() as HTMLElement).getAllByRole<HTMLOptionElement>('option');
     expect(months).toHaveLength(13);
     expect(months[0]).toHaveTextContent('The month of application');
-    const now = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
+    const value = '2027-01-01';
     expect(months[1]).toHaveValue(value);
-    expect(months[1]).toHaveTextContent(
-      next.toLocaleDateString('en', { month: 'long', year: 'numeric' }),
-    );
+    expect(months[1]).toHaveTextContent('January 2027');
+    expect(months[12]).toHaveValue('2027-12-01');
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.selectOptions(choice() as HTMLElement, value);
     await click('Decide now');
