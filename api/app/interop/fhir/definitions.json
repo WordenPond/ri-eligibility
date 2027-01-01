@@ -1,0 +1,3575 @@
+{
+ "source": "https://packages.fhir.org/hl7.fhir.r4.core/4.0.1",
+ "sha256": "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
+ "version": "4.0.1",
+ "types": {
+  "Address": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "use": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "billing",
+     "home",
+     "old",
+     "temp",
+     "work"
+    ]
+   },
+   "type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "both",
+     "physical",
+     "postal"
+    ]
+   },
+   "text": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "line": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "string"
+    ]
+   },
+   "city": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "district": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "state": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "postalCode": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "country": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   }
+  },
+  "Attachment": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "contentType": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": null
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "data": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "base64Binary"
+    ]
+   },
+   "url": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "url"
+    ]
+   },
+   "size": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "unsignedInt"
+    ]
+   },
+   "hash": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "base64Binary"
+    ]
+   },
+   "title": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "creation": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "dateTime"
+    ]
+   }
+  },
+  "AuditEvent": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Coding"
+    ]
+   },
+   "subtype": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "action": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "C",
+     "D",
+     "E",
+     "R",
+     "U"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "recorded": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "outcome": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "0",
+     "12",
+     "4",
+     "8"
+    ]
+   },
+   "outcomeDesc": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "purposeOfEvent": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "agent.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent.role": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent.who": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "PractitionerRole",
+     "Practitioner",
+     "Organization",
+     "Device",
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "agent.altId": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.name": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.requestor": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "agent.location": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Location"
+    ]
+   },
+   "agent.policy": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "uri"
+    ]
+   },
+   "agent.media": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Coding"
+    ]
+   },
+   "agent.network": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "agent.network.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.network.address": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.network.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ]
+   },
+   "agent.purposeOfUse": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "source": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "source.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "source.site": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "source.observer": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "PractitionerRole",
+     "Practitioner",
+     "Organization",
+     "Device",
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "source.type": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "entity": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entity.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.what": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Resource"
+    ]
+   },
+   "entity.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Coding"
+    ]
+   },
+   "entity.role": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Coding"
+    ]
+   },
+   "entity.lifecycle": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Coding"
+    ]
+   },
+   "entity.securityLabel": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "entity.name": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.description": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.query": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "base64Binary"
+    ]
+   },
+   "entity.detail": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entity.detail.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.detail.type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.detail.value[x]": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "string",
+     "base64Binary"
+    ]
+   }
+  },
+  "Bundle": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "batch",
+     "batch-response",
+     "collection",
+     "document",
+     "history",
+     "message",
+     "searchset",
+     "transaction",
+     "transaction-response"
+    ]
+   },
+   "timestamp": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "total": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "unsignedInt"
+    ]
+   },
+   "link": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "link.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "link.relation": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "link.url": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "entry": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entry.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.fullUrl": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "entry.resource": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Resource"
+    ]
+   },
+   "entry.search": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entry.search.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.search.mode": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "include",
+     "match",
+     "outcome"
+    ]
+   },
+   "entry.search.score": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "decimal"
+    ]
+   },
+   "entry.request": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entry.request.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.request.method": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "DELETE",
+     "GET",
+     "HEAD",
+     "PATCH",
+     "POST",
+     "PUT"
+    ]
+   },
+   "entry.request.url": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "entry.request.ifNoneMatch": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.request.ifModifiedSince": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "entry.request.ifMatch": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.request.ifNoneExist": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.response": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entry.response.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.response.status": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.response.location": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "entry.response.etag": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entry.response.lastModified": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "entry.response.outcome": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Resource"
+    ]
+   },
+   "signature": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Signature"
+    ]
+   }
+  },
+  "CodeableConcept": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "coding": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "text": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   }
+  },
+  "Coding": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "system": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "version": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "code": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "display": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "userSelected": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   }
+  },
+  "Consent": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "status": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "active",
+     "draft",
+     "entered-in-error",
+     "inactive",
+     "proposed",
+     "rejected"
+    ]
+   },
+   "scope": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "category": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "patient": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient"
+    ]
+   },
+   "dateTime": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "dateTime"
+    ]
+   },
+   "performer": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization",
+     "Patient",
+     "Practitioner",
+     "RelatedPerson",
+     "PractitionerRole"
+    ]
+   },
+   "organization": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization"
+    ]
+   },
+   "source[x]": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Attachment",
+     "Reference"
+    ],
+    "targets": [
+     "Consent",
+     "DocumentReference",
+     "Contract",
+     "QuestionnaireResponse"
+    ]
+   },
+   "policy": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "policy.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "policy.authority": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "policy.uri": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "policyRule": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "verification": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "verification.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "verification.verified": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "verification.verifiedWith": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "verification.verificationDate": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "dateTime"
+    ]
+   },
+   "provision": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "provision.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "provision.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "deny",
+     "permit"
+    ]
+   },
+   "provision.period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "provision.actor": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "provision.actor.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "provision.actor.role": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "provision.actor.reference": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Device",
+     "Group",
+     "CareTeam",
+     "Organization",
+     "Patient",
+     "Practitioner",
+     "RelatedPerson",
+     "PractitionerRole"
+    ]
+   },
+   "provision.action": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "provision.securityLabel": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "provision.purpose": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "provision.class": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "provision.code": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "provision.dataPeriod": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "provision.data": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "provision.data.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "provision.data.meaning": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "authoredby",
+     "dependents",
+     "instance",
+     "related"
+    ]
+   },
+   "provision.data.reference": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Resource"
+    ]
+   }
+  },
+  "ContactPoint": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "system": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "email",
+     "fax",
+     "other",
+     "pager",
+     "phone",
+     "sms",
+     "url"
+    ]
+   },
+   "value": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "use": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "home",
+     "mobile",
+     "old",
+     "temp",
+     "work"
+    ]
+   },
+   "rank": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "positiveInt"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   }
+  },
+  "Coverage": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "status": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "active",
+     "cancelled",
+     "draft",
+     "entered-in-error"
+    ]
+   },
+   "type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "policyHolder": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient",
+     "RelatedPerson",
+     "Organization"
+    ]
+   },
+   "subscriber": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "subscriberId": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "beneficiary": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient"
+    ]
+   },
+   "dependent": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "relationship": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "payor": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization",
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "class": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "class.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "class.type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "class.value": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "class.name": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "order": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "positiveInt"
+    ]
+   },
+   "network": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "costToBeneficiary": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "costToBeneficiary.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "costToBeneficiary.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "costToBeneficiary.value[x]": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Quantity",
+     "Money"
+    ]
+   },
+   "costToBeneficiary.exception": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "costToBeneficiary.exception.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "costToBeneficiary.exception.type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "costToBeneficiary.exception.period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "subrogation": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "contract": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Contract"
+    ]
+   }
+  },
+  "Group": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "active": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "animal",
+     "device",
+     "medication",
+     "person",
+     "practitioner",
+     "substance"
+    ]
+   },
+   "actual": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "code": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "name": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "quantity": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "unsignedInt"
+    ]
+   },
+   "managingEntity": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization",
+     "RelatedPerson",
+     "Practitioner",
+     "PractitionerRole"
+    ]
+   },
+   "characteristic": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "characteristic.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "characteristic.code": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "characteristic.value[x]": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept",
+     "boolean",
+     "Quantity",
+     "Range",
+     "Reference"
+    ]
+   },
+   "characteristic.exclude": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "characteristic.period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "member": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "member.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "member.entity": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient",
+     "Practitioner",
+     "PractitionerRole",
+     "Device",
+     "Medication",
+     "Substance",
+     "Group"
+    ]
+   },
+   "member.period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "member.inactive": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   }
+  },
+  "HumanName": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "use": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "anonymous",
+     "maiden",
+     "nickname",
+     "official",
+     "old",
+     "temp",
+     "usual"
+    ]
+   },
+   "text": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "family": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "given": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "string"
+    ]
+   },
+   "prefix": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "string"
+    ]
+   },
+   "suffix": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "string"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   }
+  },
+  "Identifier": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "use": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "official",
+     "old",
+     "secondary",
+     "temp",
+     "usual"
+    ]
+   },
+   "type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "system": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "value": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "assigner": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization"
+    ]
+   }
+  },
+  "Meta": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "versionId": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "id"
+    ]
+   },
+   "lastUpdated": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "source": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "profile": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "canonical"
+    ],
+    "targets": [
+     "StructureDefinition"
+    ]
+   },
+   "security": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "tag": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   }
+  },
+  "Money": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "value": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "decimal"
+    ]
+   },
+   "currency": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": null
+   }
+  },
+  "Patient": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "active": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "name": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "HumanName"
+    ]
+   },
+   "telecom": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "ContactPoint"
+    ]
+   },
+   "gender": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "female",
+     "male",
+     "other",
+     "unknown"
+    ]
+   },
+   "birthDate": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "date"
+    ]
+   },
+   "deceased[x]": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean",
+     "dateTime"
+    ]
+   },
+   "address": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Address"
+    ]
+   },
+   "maritalStatus": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "multipleBirth[x]": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean",
+     "integer"
+    ]
+   },
+   "photo": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Attachment"
+    ]
+   },
+   "contact": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "contact.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "contact.relationship": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "contact.name": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "HumanName"
+    ]
+   },
+   "contact.telecom": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "ContactPoint"
+    ]
+   },
+   "contact.address": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Address"
+    ]
+   },
+   "contact.gender": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "female",
+     "male",
+     "other",
+     "unknown"
+    ]
+   },
+   "contact.organization": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization"
+    ]
+   },
+   "contact.period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "communication": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "communication.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "communication.language": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "communication.preferred": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "generalPractitioner": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization",
+     "Practitioner",
+     "PractitionerRole"
+    ]
+   },
+   "managingOrganization": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Organization"
+    ]
+   },
+   "link": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "link.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "link.other": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient",
+     "RelatedPerson"
+    ]
+   },
+   "link.type": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "refer",
+     "replaced-by",
+     "replaces",
+     "seealso"
+    ]
+   }
+  },
+  "Period": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "start": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "dateTime"
+    ]
+   },
+   "end": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "dateTime"
+    ]
+   }
+  },
+  "Provenance": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "target": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Resource"
+    ]
+   },
+   "occurred[x]": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period",
+     "dateTime"
+    ]
+   },
+   "recorded": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "policy": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "uri"
+    ]
+   },
+   "location": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Location"
+    ]
+   },
+   "reason": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "activity": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "agent.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "agent.type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent.role": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "agent.who": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Practitioner",
+     "PractitionerRole",
+     "RelatedPerson",
+     "Patient",
+     "Device",
+     "Organization"
+    ]
+   },
+   "agent.onBehalfOf": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Practitioner",
+     "PractitionerRole",
+     "RelatedPerson",
+     "Patient",
+     "Device",
+     "Organization"
+    ]
+   },
+   "entity": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "entity.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "entity.role": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "derivation",
+     "quotation",
+     "removal",
+     "revision",
+     "source"
+    ]
+   },
+   "entity.what": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Resource"
+    ]
+   },
+   "signature": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Signature"
+    ]
+   }
+  },
+  "Quantity": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "value": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "decimal"
+    ]
+   },
+   "comparator": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "<",
+     "<=",
+     ">",
+     ">="
+    ]
+   },
+   "unit": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "system": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "code": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   }
+  },
+  "Range": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "low": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Quantity"
+    ]
+   },
+   "high": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Quantity"
+    ]
+   }
+  },
+  "Reference": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "reference": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "type": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "display": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   }
+  },
+  "RelatedPerson": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "meta": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Meta"
+    ]
+   },
+   "implicitRules": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "uri"
+    ]
+   },
+   "language": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ]
+   },
+   "identifier": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Identifier"
+    ]
+   },
+   "active": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   },
+   "patient": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Patient"
+    ]
+   },
+   "relationship": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "name": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "HumanName"
+    ]
+   },
+   "telecom": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "ContactPoint"
+    ]
+   },
+   "gender": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": [
+     "female",
+     "male",
+     "other",
+     "unknown"
+    ]
+   },
+   "birthDate": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "date"
+    ]
+   },
+   "address": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Address"
+    ]
+   },
+   "photo": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "Attachment"
+    ]
+   },
+   "period": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Period"
+    ]
+   },
+   "communication": {
+    "min": 0,
+    "max": "*",
+    "types": [
+     "BackboneElement"
+    ]
+   },
+   "communication.id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "communication.language": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "CodeableConcept"
+    ]
+   },
+   "communication.preferred": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "boolean"
+    ]
+   }
+  },
+  "Signature": {
+   "id": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "string"
+    ]
+   },
+   "type": {
+    "min": 1,
+    "max": "*",
+    "types": [
+     "Coding"
+    ]
+   },
+   "when": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "instant"
+    ]
+   },
+   "who": {
+    "min": 1,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Practitioner",
+     "PractitionerRole",
+     "RelatedPerson",
+     "Patient",
+     "Device",
+     "Organization"
+    ]
+   },
+   "onBehalfOf": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "Reference"
+    ],
+    "targets": [
+     "Practitioner",
+     "PractitionerRole",
+     "RelatedPerson",
+     "Patient",
+     "Device",
+     "Organization"
+    ]
+   },
+   "targetFormat": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": null
+   },
+   "sigFormat": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "code"
+    ],
+    "codes": null
+   },
+   "data": {
+    "min": 0,
+    "max": "1",
+    "types": [
+     "base64Binary"
+    ]
+   }
+  }
+ },
+ "primitives": {
+  "base64Binary": "(\\s*([0-9a-zA-Z\\+/=]){4}\\s*)+",
+  "boolean": "true|false",
+  "canonical": "\\S*",
+  "code": "[^\\s]+(\\s[^\\s]+)*",
+  "date": "([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)(-(0[1-9]|1[0-2])(-(0[1-9]|[1-2][0-9]|3[0-1]))?)?",
+  "dateTime": "([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)(-(0[1-9]|1[0-2])(-(0[1-9]|[1-2][0-9]|3[0-1])(T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?(Z|(\\+|-)((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?)?",
+  "decimal": "-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?",
+  "id": "[A-Za-z0-9\\-\\.]{1,64}",
+  "instant": "([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?(Z|(\\+|-)((0[0-9]|1[0-3]):[0-5][0-9]|14:00))",
+  "integer": "-?([0]|([1-9][0-9]*))",
+  "positiveInt": "[1-9][0-9]*",
+  "string": "[ \\r\\n\\t\\S]+",
+  "unsignedInt": "[0]|([1-9][0-9]*)",
+  "uri": "\\S*",
+  "url": "\\S*"
+ },
+ "systems": {
+  "http://terminology.hl7.org/CodeSystem/v3-RoleCode": {
+   "_AffiliationRoleType": "AffiliationRoleType",
+   "_AgentRoleType": "AgentRoleType",
+   "AMENDER": "amender",
+   "CLASSIFIER": "classifier",
+   "CONSENTER": "consenter",
+   "CONSWIT": "consent witness",
+   "COPART": "co-participant",
+   "DECLASSIFIER": "declassifier",
+   "DELEGATEE": "delegatee",
+   "DELEGATOR": "delegator",
+   "DOWNGRDER": "downgrader",
+   "DRIVCLASSIFIER": "derivative classifier",
+   "GRANTEE": "grantee",
+   "GRANTOR": "grantor",
+   "INTPRTER": "interpreter",
+   "REVIEWER": "reviewer",
+   "VALIDATOR": "validator",
+   "_CoverageSponsorRoleType": "CoverageSponsorRoleType",
+   "FULLINS": "Fully insured coverage sponsor",
+   "SELFINS": "Self insured coverage sponsor",
+   "_PayorRoleType": "PayorRoleType",
+   "ENROLBKR": "Enrollment Broker",
+   "TPA": "Third party administrator",
+   "UMO": "Utilization management organization",
+   "RESPRSN": "responsible party",
+   "EXCEST": "executor of estate",
+   "GUADLTM": "guardian ad lidem",
+   "GUARD": "guardian",
+   "POWATT": "power of attorney",
+   "DPOWATT": "durable power of attorney",
+   "HPOWATT": "healthcare power of attorney",
+   "SPOWATT": "special power of attorney",
+   "_AssignedRoleType": "AssignedRoleType",
+   "_AssignedNonPersonLivingSubjectRoleType": "AssignedNonPersonLivingSubjectRoleType",
+   "ASSIST": "Assistive non-person living subject",
+   "BIOTH": "Biotherapeutic non-person living subject",
+   "ANTIBIOT": "Antibiotic",
+   "DEBR": "Debridement",
+   "CCO": "Clinical Companion",
+   "SEE": "Seeing",
+   "SNIFF": "Sniffing",
+   "_CertifiedEntityType": "CertifiedEntityType",
+   "_CitizenRoleType": "CitizenRoleType",
+   "CAS": "asylum seeker",
+   "CASM": "single minor asylum seeker",
+   "CN": "national",
+   "CNRP": "non-country member without residence permit",
+   "CNRPM": "non-country member minor without residence permit",
+   "CPCA": "permit card applicant",
+   "CRP": "non-country member with residence permit",
+   "CRPM": "non-country member minor with residence permit",
+   "_ContactRoleType": "ContactRoleType",
+   "_AdministrativeContactRoleType": "AdministrativeContactRoleType",
+   "BILL": "Billing Contact",
+   "ORG": "organizational contact",
+   "PAYOR": "Payor Contact",
+   "ECON": "emergency contact",
+   "NOK": "next of kin",
+   "_IdentifiedEntityType": "IdentifiedEntityType",
+   "_LocationIdentifiedEntityRoleCode": "LocationIdentifiedEntityRoleCode",
+   "ACHFID": "accreditation location identifier",
+   "JURID": "jurisdiction location identifier",
+   "LOCHFID": "local location identifier",
+   "_LivingSubjectProductionClass": "LivingSubjectProductionClass",
+   "BF": "Beef",
+   "BL": "Broiler",
+   "BR": "Breeder",
+   "CO": "Companion",
+   "DA": "Dairy",
+   "DR": "Draft",
+   "DU": "Dual",
+   "FI": "Fiber",
+   "LY": "Layer",
+   "MT": "Meat",
+   "MU": "Multiplier",
+   "PL": "Pleasure",
+   "RC": "Racing",
+   "SH": "Show",
+   "VL": "Veal",
+   "WL": "Wool",
+   "WO": "Working",
+   "_MedicationGeneralizationRoleType": "MedicationGeneralizationRoleType",
+   "DC": "therapeutic class",
+   "GD": "generic drug",
+   "GDF": "generic drug form",
+   "GDS": "generic drug strength",
+   "GDSF": "generic drug strength form",
+   "MGDSF": "manufactured drug strength form",
+   "_MemberRoleType": "MemberRoleType",
+   "TRB": "Tribal Member",
+   "_PersonalRelationshipRoleType": "PersonalRelationshipRoleType",
+   "FAMMEMB": "family member",
+   "CHILD": "child",
+   "CHLDADOPT": "adopted child",
+   "DAUADOPT": "adopted daughter",
+   "SONADOPT": "adopted son",
+   "CHLDFOST": "foster child",
+   "DAUFOST": "foster daughter",
+   "SONFOST": "foster son",
+   "DAUC": "daughter",
+   "DAU": "natural daughter",
+   "STPDAU": "stepdaughter",
+   "NCHILD": "natural child",
+   "SON": "natural son",
+   "SONC": "son",
+   "STPSON": "stepson",
+   "STPCHLD": "step child",
+   "EXT": "extended family member",
+   "AUNT": "aunt",
+   "MAUNT": "maternal aunt",
+   "PAUNT": "paternal aunt",
+   "COUSN": "cousin",
+   "MCOUSN": "maternal cousin",
+   "PCOUSN": "paternal cousin",
+   "GGRPRN": "great grandparent",
+   "GGRFTH": "great grandfather",
+   "MGGRFTH": "maternal great-grandfather",
+   "PGGRFTH": "paternal great-grandfather",
+   "GGRMTH": "great grandmother",
+   "MGGRMTH": "maternal great-grandmother",
+   "PGGRMTH": "paternal great-grandmother",
+   "MGGRPRN": "maternal great-grandparent",
+   "PGGRPRN": "paternal great-grandparent",
+   "GRNDCHILD": "grandchild",
+   "GRNDDAU": "granddaughter",
+   "GRNDSON": "grandson",
+   "GRPRN": "grandparent",
+   "GRFTH": "grandfather",
+   "MGRFTH": "maternal grandfather",
+   "PGRFTH": "paternal grandfather",
+   "GRMTH": "grandmother",
+   "MGRMTH": "maternal grandmother",
+   "PGRMTH": "paternal grandmother",
+   "MGRPRN": "maternal grandparent",
+   "PGRPRN": "paternal grandparent",
+   "INLAW": "inlaw",
+   "CHLDINLAW": "child-in-law",
+   "DAUINLAW": "daughter in-law",
+   "SONINLAW": "son in-law",
+   "PRNINLAW": "parent in-law",
+   "FTHINLAW": "father-in-law",
+   "MTHINLAW": "mother-in-law",
+   "SIBINLAW": "sibling in-law",
+   "BROINLAW": "brother-in-law",
+   "SISINLAW": "sister-in-law",
+   "NIENEPH": "niece/nephew",
+   "NEPHEW": "nephew",
+   "NIECE": "niece",
+   "UNCLE": "uncle",
+   "MUNCLE": "maternal uncle",
+   "PUNCLE": "paternal uncle",
+   "PRN": "parent",
+   "ADOPTP": "adoptive parent",
+   "ADOPTF": "adoptive father",
+   "ADOPTM": "adoptive mother",
+   "FTH": "father",
+   "FTHFOST": "foster father",
+   "NFTH": "natural father",
+   "NFTHF": "natural father of fetus",
+   "STPFTH": "stepfather",
+   "MTH": "mother",
+   "GESTM": "gestational mother",
+   "MTHFOST": "foster mother",
+   "NMTH": "natural mother",
+   "NMTHF": "natural mother of fetus",
+   "STPMTH": "stepmother",
+   "NPRN": "natural parent",
+   "PRNFOST": "foster parent",
+   "STPPRN": "step parent",
+   "SIB": "sibling",
+   "BRO": "brother",
+   "HBRO": "half-brother",
+   "NBRO": "natural brother",
+   "TWINBRO": "twin brother",
+   "FTWINBRO": "fraternal twin brother",
+   "ITWINBRO": "identical twin brother",
+   "STPBRO": "stepbrother",
+   "HSIB": "half-sibling",
+   "HSIS": "half-sister",
+   "NSIB": "natural sibling",
+   "NSIS": "natural sister",
+   "TWINSIS": "twin sister",
+   "FTWINSIS": "fraternal twin sister",
+   "ITWINSIS": "identical twin sister",
+   "TWIN": "twin",
+   "FTWIN": "fraternal twin",
+   "ITWIN": "identical twin",
+   "SIS": "sister",
+   "STPSIS": "stepsister",
+   "STPSIB": "step sibling",
+   "SIGOTHR": "significant other",
+   "DOMPART": "domestic partner",
+   "FMRSPS": "former spouse",
+   "SPS": "spouse",
+   "HUSB": "husband",
+   "WIFE": "wife",
+   "FRND": "unrelated friend",
+   "NBOR": "neighbor",
+   "ONESELF": "self",
+   "ROOM": "Roommate",
+   "_PolicyOrProgramCoverageRoleType": "PolicyOrProgramCoverageRoleType",
+   "_CoverageRoleType": "CoverageRoleType",
+   "FAMDEP": "family dependent",
+   "HANDIC": "handicapped dependent",
+   "INJ": "injured plaintiff",
+   "SELF": "self",
+   "SPON": "sponsored dependent",
+   "STUD": "student",
+   "FSTUD": "full-time student",
+   "PSTUD": "part-time student",
+   "ADOPT": "adopted child",
+   "GCHILD": "grandchild",
+   "GPARNT": "grandparent",
+   "NAT": "natural child",
+   "NIENE": "niece/nephew",
+   "PARNT": "parent",
+   "SPSE": "spouse",
+   "STEP": "step child",
+   "_CoveredPartyRoleType": "covered party role type",
+   "_ClaimantCoveredPartyRoleType": "ClaimantCoveredPartyRoleType",
+   "CRIMEVIC": "crime victim",
+   "INJWKR": "injured worker",
+   "_DependentCoveredPartyRoleType": "DependentCoveredPartyRoleType",
+   "COCBEN": "continuity of coverage beneficiary",
+   "DIFFABL": "differently abled",
+   "WARD": "ward",
+   "_IndividualInsuredPartyRoleType": "IndividualInsuredPartyRoleType",
+   "RETIREE": "retiree",
+   "_ProgramEligiblePartyRoleType": "ProgramEligiblePartyRoleType",
+   "INDIG": "member of an indigenous people",
+   "MIL": "military",
+   "ACTMIL": "active duty military",
+   "RETMIL": "retired military",
+   "VET": "veteran",
+   "_SubscriberCoveredPartyRoleType": "SubscriberCoveredPartyRoleType",
+   "_ResearchSubjectRoleBasis": "ResearchSubjectRoleBasis",
+   "ERL": "enrollment",
+   "SCN": "screening",
+   "_ServiceDeliveryLocationRoleType": "ServiceDeliveryLocationRoleType",
+   "_DedicatedServiceDeliveryLocationRoleType": "DedicatedServiceDeliveryLocationRoleType",
+   "_DedicatedClinicalLocationRoleType": "DedicatedClinicalLocationRoleType",
+   "DX": "Diagnostics or therapeutics unit",
+   "CVDX": "Cardiovascular diagnostics or therapeutics unit",
+   "CATH": "Cardiac catheterization lab",
+   "ECHO": "Echocardiography lab",
+   "GIDX": "Gastroenterology diagnostics or therapeutics lab",
+   "ENDOS": "Endoscopy lab",
+   "RADDX": "Radiology diagnostics or therapeutics unit",
+   "RADO": "Radiation oncology unit",
+   "RNEU": "Neuroradiology unit",
+   "HOSP": "Hospital",
+   "CHR": "Chronic Care Facility",
+   "GACH": "Hospitals; General Acute Care Hospital",
+   "MHSP": "Military Hospital",
+   "PSYCHF": "Psychatric Care Facility",
+   "RH": "Rehabilitation hospital",
+   "RHAT": "addiction treatment center",
+   "RHII": "intellectual impairment center",
+   "RHMAD": "parents with adjustment difficulties center",
+   "RHPI": "physical impairment center",
+   "RHPIH": "physical impairment - hearing center",
+   "RHPIMS": "physical impairment - motor skills center",
+   "RHPIVS": "physical impairment - visual skills center",
+   "RHYAD": "youths with adjustment difficulties center",
+   "HU": "Hospital unit",
+   "BMTU": "Bone marrow transplant unit",
+   "CCU": "Coronary care unit",
+   "CHEST": "Chest unit",
+   "EPIL": "Epilepsy unit",
+   "ER": "Emergency room",
+   "ETU": "Emergency trauma unit",
+   "HD": "Hemodialysis unit",
+   "HLAB": "hospital laboratory",
+   "INLAB": "inpatient laboratory",
+   "OUTLAB": "outpatient laboratory",
+   "HRAD": "radiology unit",
+   "HUSCS": "specimen collection site",
+   "ICU": "Intensive care unit",
+   "PEDICU": "Pediatric intensive care unit",
+   "PEDNICU": "Pediatric neonatal intensive care unit",
+   "INPHARM": "inpatient pharmacy",
+   "MBL": "medical laboratory",
+   "NCCS": "Neurology critical care and stroke unit",
+   "NS": "Neurosurgery unit",
+   "OUTPHARM": "outpatient pharmacy",
+   "PEDU": "Pediatric unit",
+   "PHU": "Psychiatric hospital unit",
+   "RHU": "Rehabilitation hospital unit",
+   "SLEEP": "Sleep disorders unit",
+   "NCCF": "Nursing or custodial care facility",
+   "SNF": "Skilled nursing facility",
+   "OF": "Outpatient facility",
+   "ALL": "Allergy clinic",
+   "AMPUT": "Amputee clinic",
+   "BMTC": "Bone marrow transplant clinic",
+   "BREAST": "Breast clinic",
+   "CANC": "Child and adolescent neurology clinic",
+   "CAPC": "Child and adolescent psychiatry clinic",
+   "CARD": "Ambulatory Health Care Facilities; Clinic/Center; Rehabilitation: Cardiac Facilities",
+   "PEDCARD": "Pediatric cardiology clinic",
+   "COAG": "Coagulation clinic",
+   "CRS": "Colon and rectal surgery clinic",
+   "DERM": "Dermatology clinic",
+   "ENDO": "Endocrinology clinic",
+   "PEDE": "Pediatric endocrinology clinic",
+   "ENT": "Otorhinolaryngology clinic",
+   "FMC": "Family medicine clinic",
+   "GI": "Gastroenterology clinic",
+   "PEDGI": "Pediatric gastroenterology clinic",
+   "GIM": "General internal medicine clinic",
+   "GYN": "Gynecology clinic",
+   "HEM": "Hematology clinic",
+   "PEDHEM": "Pediatric hematology clinic",
+   "HTN": "Hypertension clinic",
+   "IEC": "Impairment evaluation center",
+   "INFD": "Infectious disease clinic",
+   "PEDID": "Pediatric infectious disease clinic",
+   "INV": "Infertility clinic",
+   "LYMPH": "Lympedema clinic",
+   "MGEN": "Medical genetics clinic",
+   "NEPH": "Nephrology clinic",
+   "PEDNEPH": "Pediatric nephrology clinic",
+   "NEUR": "Neurology clinic",
+   "OB": "Obstetrics clinic",
+   "OMS": "Oral and maxillofacial surgery clinic",
+   "ONCL": "Medical oncology clinic",
+   "PEDHO": "Pediatric oncology clinic",
+   "OPH": "Opthalmology clinic",
+   "OPTC": "optometry clinic",
+   "ORTHO": "Orthopedics clinic",
+   "HAND": "Hand clinic",
+   "PAINCL": "Pain clinic",
+   "PC": "Primary care clinic",
+   "PEDC": "Pediatrics clinic",
+   "PEDRHEUM": "Pediatric rheumatology clinic",
+   "POD": "Podiatry clinic",
+   "PREV": "Preventive medicine clinic",
+   "PROCTO": "Proctology clinic",
+   "PROFF": "Provider's Office",
+   "PROS": "Prosthodontics clinic",
+   "PSI": "Psychology clinic",
+   "PSY": "Psychiatry clinic",
+   "RHEUM": "Rheumatology clinic",
+   "SPMED": "Sports medicine clinic",
+   "SU": "Surgery clinic",
+   "PLS": "Plastic surgery clinic",
+   "URO": "Urology clinic",
+   "TR": "Transplant clinic",
+   "TRAVEL": "Travel and geographic medicine clinic",
+   "WND": "Wound clinic",
+   "RTF": "Residential treatment facility",
+   "PRC": "Pain rehabilitation center",
+   "SURF": "Substance use rehabilitation facility",
+   "_DedicatedNonClinicalLocationRoleType": "DedicatedNonClinicalLocationRoleType",
+   "DADDR": "Delivery Address",
+   "MOBL": "Mobile Unit",
+   "AMB": "Ambulance",
+   "PHARM": "Pharmacy",
+   "_IncidentalServiceDeliveryLocationRoleType": "IncidentalServiceDeliveryLocationRoleType",
+   "ACC": "accident site",
+   "COMM": "Community Location",
+   "CSC": "community service center",
+   "PTRES": "Patient's Residence",
+   "SCHOOL": "school",
+   "UPC": "underage protection center",
+   "WORK": "work site",
+   "_SpecimenRoleType": "SpecimenRoleType",
+   "C": "Calibrator",
+   "G": "Group",
+   "L": "Pool",
+   "P": "Patient",
+   "Q": "Quality Control",
+   "B": "Blind",
+   "E": "Electronic QC",
+   "F": "Filler Proficiency",
+   "O": "Operator Proficiency",
+   "V": "Verifying",
+   "R": "Replicate",
+   "CLAIM": "claimant",
+   "communityLaboratory": "Community Laboratory",
+   "GT": "Guarantor",
+   "homeHealth": "Home Health",
+   "laboratory": "Laboratory",
+   "pathologist": "Pathologist",
+   "PH": "Policy Holder",
+   "phlebotomist": "Phlebotomist",
+   "PROG": "program eligible",
+   "PT": "Patient",
+   "subject": "Self",
+   "thirdParty": "Third Party",
+   "DEP": "",
+   "DEPEN": "dependent",
+   "FM": "Family Member",
+   "INDIV": "individual",
+   "NAMED": "named insured",
+   "PSYCHCF": "",
+   "SUBSCR": "subscriber"
+  },
+  "http://terminology.hl7.org/CodeSystem/v3-RoleClass": {
+   "ROL": "role",
+   "_RoleClassAssociative": "RoleClassAssociative",
+   "_RoleClassMutualRelationship": "RoleClassMutualRelationship",
+   "_RoleClassRelationshipFormal": "RoleClassRelationshipFormal",
+   "AFFL": "affiliate",
+   "AGNT": "agent",
+   "ASSIGNED": "assigned entity",
+   "COMPAR": "commissioning party",
+   "SGNOFF": "signing authority or officer",
+   "CON": "contact",
+   "ECON": "emergency contact",
+   "NOK": "next of kin",
+   "GUARD": "guardian",
+   "CIT": "citizen",
+   "COVPTY": "covered party",
+   "CLAIM": "claimant",
+   "NAMED": "named insured",
+   "DEPEN": "dependent",
+   "INDIV": "individual",
+   "SUBSCR": "subscriber",
+   "PROG": "program eligible",
+   "CRINV": "clinical research investigator",
+   "CRSPNSR": "clinical research sponsor",
+   "EMP": "employee",
+   "MIL": "military person",
+   "GUAR": "guarantor",
+   "INVSBJ": "Investigation Subject",
+   "CASEBJ": "Case Subject",
+   "RESBJ": "research subject",
+   "LIC": "licensed entity",
+   "NOT": "notary public",
+   "PROV": "healthcare provider",
+   "PAT": "patient",
+   "PAYEE": "payee",
+   "PAYOR": "invoice payor",
+   "POLHOLD": "policy holder",
+   "QUAL": "qualified entity",
+   "SPNSR": "coverage sponsor",
+   "STD": "student",
+   "UNDWRT": "underwriter",
+   "CAREGIVER": "caregiver",
+   "PRS": "personal relationship",
+   "SELF": "self",
+   "_RoleClassPassive": "RoleClassPassive",
+   "ACCESS": "access",
+   "ADJY": "adjacency",
+   "CONC": "connection",
+   "BOND": "molecular bond",
+   "CONY": "continuity",
+   "ADMM": "Administerable Material",
+   "BIRTHPL": "birthplace",
+   "DEATHPLC": "place of death",
+   "DST": "distributed material",
+   "RET": "retailed material",
+   "EXLOC": "event location",
+   "SDLOC": "service delivery location",
+   "DSDLOC": "dedicated service delivery location",
+   "ISDLOC": "incidental service delivery location",
+   "EXPR": "exposed entity",
+   "HLD": "held entity",
+   "HLTHCHRT": "health chart",
+   "IDENT": "identified entity",
+   "MANU": "manufactured product",
+   "THER": "therapeutic agent",
+   "MNT": "maintained entity",
+   "OWN": "owned entity",
+   "RGPR": "regulated product",
+   "TERR": "territory of authority",
+   "USED": "used entity",
+   "WRTE": "warranted product",
+   "_RoleClassOntological": "RoleClassOntological",
+   "EQUIV": "equivalent entity",
+   "SAME": "same",
+   "SUBY": "subsumed by",
+   "GEN": "has generalization",
+   "GRIC": "has generic",
+   "INST": "instance",
+   "SUBS": "subsumer",
+   "_RoleClassPartitive": "RoleClassPartitive",
+   "CONT": "content",
+   "EXPAGTCAR": "exposure agent carrier",
+   "EXPVECTOR": "exposure vector",
+   "FOMITE": "fomite",
+   "INGR": "ingredient",
+   "ACTI": "active ingredient",
+   "ACTIB": "active ingredient - basis of strength",
+   "ACTIM": "active ingredient - moiety is basis of strength",
+   "ACTIR": "active ingredient - reference substance is basis of strength",
+   "ADJV": "adjuvant",
+   "ADTV": "additive",
+   "BASE": "base",
+   "CNTM": "contaminant ingredient",
+   "IACT": "inactive ingredient",
+   "COLR": "color additive",
+   "FLVR": "flavor additive",
+   "PRSV": "preservative",
+   "STBL": "stabilizer",
+   "MECH": "mechanical ingredient",
+   "LOCE": "located entity",
+   "STOR": "stored entity",
+   "MBR": "member",
+   "PART": "part",
+   "ACTM": "active moiety",
+   "SPEC": "specimen",
+   "ALQT": "aliquot",
+   "ISLT": "isolate",
+   "CHILD": "child",
+   "CRED": "credentialed entity",
+   "NURPRAC": "nurse practitioner",
+   "NURS": "nurse",
+   "PA": "physician assistant",
+   "PHYS": "physician"
+  },
+  "http://terminology.hl7.org/CodeSystem/v3-ActCode": {
+   "_ActCoverageTypeCode": "ActCoverageTypeCode",
+   "_ActInsurancePolicyCode": "ActInsurancePolicyCode",
+   "EHCPOL": "extended healthcare",
+   "HSAPOL": "health spending account",
+   "AUTOPOL": "automobile",
+   "COL": "collision coverage policy",
+   "UNINSMOT": "uninsured motorist policy",
+   "PUBLICPOL": "public healthcare",
+   "DENTPRG": "dental program",
+   "DISEASEPRG": "public health program",
+   "CANPRG": "women's cancer detection program",
+   "ENDRENAL": "end renal program",
+   "HIVAIDS": "HIV-AIDS program",
+   "MANDPOL": "mandatory health program",
+   "MENTPRG": "mental health program",
+   "SAFNET": "safety net clinic program",
+   "SUBPRG": "substance use program",
+   "SUBSIDIZ": "subsidized health program",
+   "SUBSIDMC": "subsidized managed care program",
+   "SUBSUPP": "subsidized supplemental health program",
+   "WCBPOL": "worker's compensation",
+   "_ActInsuranceTypeCode": "ActInsuranceTypeCode",
+   "_ActHealthInsuranceTypeCode": "ActHealthInsuranceTypeCode",
+   "DENTAL": "dental care policy",
+   "DISEASE": "disease specific policy",
+   "DRUGPOL": "drug policy",
+   "HIP": "health insurance plan policy",
+   "LTC": "long term care policy",
+   "MCPOL": "managed care policy",
+   "POS": "point of service policy",
+   "HMO": "health maintenance organization policy",
+   "PPO": "preferred provider organization policy",
+   "MENTPOL": "mental health policy",
+   "SUBPOL": "substance use policy",
+   "VISPOL": "vision care policy",
+   "DIS": "disability insurance policy",
+   "EWB": "employee welfare benefit plan policy",
+   "FLEXP": "flexible benefit plan policy",
+   "LIFE": "life insurance policy",
+   "ANNU": "annuity policy",
+   "TLIFE": "term life insurance policy",
+   "ULIFE": "universal life insurance policy",
+   "PNC": "property and casualty insurance policy",
+   "REI": "reinsurance policy",
+   "SURPL": "surplus line insurance policy",
+   "UMBRL": "umbrella liability insurance policy",
+   "_ActProgramTypeCode": "ActProgramTypeCode",
+   "CHAR": "charity program",
+   "CRIME": "crime victim program",
+   "EAP": "employee assistance program",
+   "GOVEMP": "government employee health program",
+   "HIRISK": "high risk pool program",
+   "IND": "indigenous peoples health program",
+   "MILITARY": "military health program",
+   "RETIRE": "retiree health program",
+   "SOCIAL": "social service program",
+   "VET": "veteran health program"
+  },
+  "http://terminology.hl7.org/CodeSystem/v3-ActReason": {
+   "PurposeOfUse": "purpose of use",
+   "HMARKT": "healthcare marketing",
+   "HOPERAT": "healthcare operations",
+   "CAREMGT": "care management",
+   "DONAT": "donation",
+   "FRAUD": "fraud",
+   "GOV": "government",
+   "HACCRED": "health accreditation",
+   "HCOMPL": "health compliance",
+   "HDECD": "decedent",
+   "HDIRECT": "directory",
+   "HDM": "healthcare delivery management",
+   "HLEGAL": "legal",
+   "HOUTCOMS": "health outcome measure",
+   "HPRGRP": "health program reporting",
+   "HQUALIMP": "health quality improvement",
+   "HSYSADMIN": "health system administration",
+   "LABELING": "labeling",
+   "METAMGT": "metadata management",
+   "MEMADMIN": "member administration",
+   "MILCDM": "military command",
+   "PATADMIN": "patient administration",
+   "PATSFTY": "patient safety",
+   "PERFMSR": "performance measure",
+   "RECORDMGT": "records management",
+   "SYSDEV": "system development",
+   "HTEST": "test health data",
+   "TRAIN": "training",
+   "HPAYMT": "healthcare payment",
+   "CLMATTCH": "claim attachment",
+   "COVAUTH": "coverage authorization",
+   "COVERAGE": "coverage under policy or program",
+   "ELIGDTRM": "eligibility determination",
+   "ELIGVER": "eligibility verification",
+   "ENROLLM": "enrollment",
+   "MILDCRG": "military discharge",
+   "REMITADV": "remittance advice",
+   "HRESCH": "healthcare research",
+   "BIORCH": "biomedical research",
+   "CLINTRCH": "clinical trial research",
+   "CLINTRCHNPC": "clinical trial research without patient care",
+   "CLINTRCHPC": "clinical trial research with patient care",
+   "PRECLINTRCH": "preclinical trial research",
+   "DSRCH": "disease specific healthcare research",
+   "POARCH": "population origins or ancestry healthcare research",
+   "TRANSRCH": "translational healthcare research",
+   "PATRQT": "patient requested",
+   "FAMRQT": "family requested",
+   "PWATRNY": "power of attorney",
+   "SUPNWK": "support network",
+   "PUBHLTH": "public health",
+   "DISASTER": "disaster",
+   "THREAT": "threat",
+   "TREAT": "treatment",
+   "CLINTRL": "clinical trial",
+   "COC": "coordination of care",
+   "ETREAT": "Emergency Treatment",
+   "BTG": "break the glass",
+   "ERTREAT": "emergency room treatment",
+   "POPHLTH": "population health"
+  },
+  "http://terminology.hl7.org/CodeSystem/v2-0203": {
+   "AC": "Accreditation/Certification Identifier",
+   "ACSN": "Accession ID",
+   "AM": "American Express",
+   "AMA": "American Medical Association Number",
+   "AN": "Account number",
+   "ANC": "Account number Creditor",
+   "AND": "Account number debitor",
+   "ANON": "Anonymous identifier",
+   "ANT": "Temporary Account Number",
+   "APRN": "Advanced Practice Registered Nurse number",
+   "ASID": "Ancestor Specimen ID",
+   "BA": "Bank Account Number",
+   "BC": "Bank Card Number",
+   "BCFN": "Birth Certificate File Number",
+   "BCT": "Birth Certificate",
+   "BR": "Birth registry number",
+   "BRN": "Breed Registry Number",
+   "BSNR": "Primary physician office number",
+   "CC": "Cost Center number",
+   "CONM": "Change of Name Document",
+   "CY": "County number",
+   "CZ": "Citizenship Card",
+   "DC": "Death Certificate ID",
+   "DCFN": "Death Certificate File Number",
+   "DDS": "Dentist license number",
+   "DEA": "Drug Enforcement Administration registration number",
+   "DFN": "Drug Furnishing or prescriptive authority Number",
+   "DI": "Diner's Club card",
+   "DL": "Driver's license number",
+   "DN": "Doctor number",
+   "DO": "Osteopathic License number",
+   "DP": "Diplomatic Passport",
+   "DPM": "Podiatrist license number",
+   "DR": "Donor Registration Number",
+   "DS": "Discover Card",
+   "EI": "Employee number",
+   "EN": "Employer number",
+   "ESN": "Staff Enterprise Number",
+   "FDR": "Fetal Death Report ID",
+   "FDRFN": "Fetal Death Report File Number",
+   "FI": "Facility ID",
+   "FILL": "Filler Identifier",
+   "GI": "Guarantor internal identifier",
+   "GL": "General ledger number",
+   "GN": "Guarantor external  identifier",
+   "HC": "Health Card Number",
+   "IND": "Indigenous/Aboriginal",
+   "JHN": "Jurisdictional health number (Canada)",
+   "LACSN": "Laboratory Accession ID",
+   "LANR": "Lifelong physician number",
+   "LI": "Labor and industries number",
+   "LN": "License number",
+   "LR": "Local Registry ID",
+   "MA": "Patient Medicaid number",
+   "MB": "Member Number",
+   "MC": "Patient's Medicare number",
+   "MCD": "Practitioner Medicaid number",
+   "MCN": "Microchip Number",
+   "MCR": "Practitioner Medicare number",
+   "MCT": "Marriage Certificate",
+   "MD": "Medical License number",
+   "MI": "Military ID number",
+   "MR": "Medical record number",
+   "MRT": "Temporary Medical Record Number",
+   "MS": "MasterCard",
+   "NBSNR": "Secondary physician office number",
+   "NCT": "Naturalization Certificate",
+   "NE": "National employer identifier",
+   "NH": "National Health Plan Identifier",
+   "NI": "National unique individual identifier",
+   "NII": "National Insurance Organization Identifier",
+   "NIIP": "National Insurance Payor Identifier (Payor)",
+   "NNxxx": "National Person Identifier where the xxx is the ISO table 3166 3-character (alphabetic) country code",
+   "NP": "Nurse practitioner number",
+   "NPI": "National provider identifier",
+   "OBI": "Observation Instance Identifier",
+   "OD": "Optometrist license number",
+   "PA": "Physician Assistant number",
+   "PC": "Parole Card",
+   "PCN": "Penitentiary/correctional institution Number",
+   "PE": "Living Subject Enterprise Number",
+   "PEN": "Pension Number",
+   "PHC": "Public Health Case Identifier",
+   "PHE": "Public Health Event Identifier",
+   "PHO": "Public Health Official ID",
+   "PI": "Patient internal identifier",
+   "PLAC": "Placer Identifier",
+   "PN": "Person number",
+   "PNT": "Temporary Living Subject Number",
+   "PPIN": "Medicare/CMS Performing Provider Identification Number",
+   "PPN": "Passport number",
+   "PRC": "Permanent Resident Card Number",
+   "PRN": "Provider number",
+   "PT": "Patient external identifier",
+   "QA": "QA number",
+   "RI": "Resource identifier",
+   "RN": "Registered Nurse Number",
+   "RPH": "Pharmacist license number",
+   "RR": "Railroad Retirement number",
+   "RRI": "Regional registry ID",
+   "RRP": "Railroad Retirement Provider",
+   "SB": "Social Beneficiary Identifier",
+   "SID": "Specimen ID",
+   "SL": "State license",
+   "SN": "Subscriber Number",
+   "SNBSN": "State assigned NDBS card Identifier",
+   "SNO": "Serial Number",
+   "SP": "Study Permit",
+   "SR": "State registry ID",
+   "SS": "Social Security number",
+   "STN": "Shipment Tracking Number",
+   "TAX": "Tax ID number",
+   "TN": "Treaty Number/ (Canada)",
+   "TPR": "Temporary Permanent Resident (Canada)",
+   "TRL": "Training License Number",
+   "U": "Unspecified identifier",
+   "UDI": "Universal Device Identifier",
+   "UPIN": "Medicare/CMS (formerly HCFA)'s Universal Physician Identification numbers",
+   "USID": "Unique Specimen ID",
+   "VN": "Visit number",
+   "VP": "Visitor Permit",
+   "VS": "VISA",
+   "WC": "WIC identifier",
+   "WCN": "Workers' Comp Number",
+   "WP": "Work Permit",
+   "XV": "Health Plan Identifier",
+   "XX": "Organization identifier"
+  },
+  "http://terminology.hl7.org/CodeSystem/coverage-class": {
+   "group": "Group",
+   "subgroup": "SubGroup",
+   "plan": "Plan",
+   "subplan": "SubPlan",
+   "class": "Class",
+   "subclass": "SubClass",
+   "sequence": "Sequence",
+   "rxbin": "RX BIN",
+   "rxpcn": "RX PCN",
+   "rxid": "RX Id",
+   "rxgroup": "RX Group"
+  },
+  "http://terminology.hl7.org/CodeSystem/subscriber-relationship": {
+   "child": "Child",
+   "parent": "Parent",
+   "spouse": "Spouse",
+   "common": "Common Law Spouse",
+   "other": "Other",
+   "self": "Self",
+   "injured": "Injured Party"
+  },
+  "http://terminology.hl7.org/CodeSystem/consentscope": {
+   "adr": "Advanced Care Directive",
+   "research": "Research",
+   "patient-privacy": "Privacy Consent",
+   "treatment": "Treatment"
+  },
+  "http://terminology.hl7.org/CodeSystem/provenance-participant-type": {
+   "enterer": "Enterer",
+   "performer": "Performer",
+   "author": "Author",
+   "verifier": "Verifier",
+   "legal": "Legal Authenticator",
+   "attester": "Attester",
+   "informant": "Informant",
+   "custodian": "Custodian",
+   "assembler": "Assembler",
+   "composer": "Composer"
+  }
+ }
+}

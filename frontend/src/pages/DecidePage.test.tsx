@@ -35,6 +35,7 @@ silentConsole();
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   await i18n.changeLanguage('en');
 });
 
@@ -424,6 +425,7 @@ describe('deciding for a later month', () => {
   );
 
   it('offers the next twelve months once approved, and sends the first day of one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T17:00:00Z') });
     const { posts } = stub(undefined, past('pass'));
     const { container } = renderApp(PATH);
     await loaded();
