@@ -19,6 +19,7 @@ import { MonthSelect } from '../components/MonthSelect';
 import { Page } from '../components/Page';
 import { problemOf } from '../determination/problem';
 import { personLabel } from '../intake/labels';
+import { ApiError } from '../lib/api';
 import { dayBefore, longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import {
   decideApplication,
@@ -189,7 +190,11 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
       const key = ['private', user?.profile.sub, ...decisionsKey(kind, id)];
       await client.invalidateQueries({ queryKey: key });
     } catch (error) {
-      setProblem(problemOf(error));
+      // The day the renewal form was received is checked by the API too: never after today.
+      const late = error instanceof ApiError && error.status === 422;
+      setProblem(
+        late && error.issues[0]?.type === 'invalid_date' ? 'invalid_date' : problemOf(error),
+      );
     }
     setDeciding(false);
   }
@@ -267,6 +272,7 @@ function Decide({ kind, application }: { kind: MedicaidKind; application: SsiApp
           type="date"
           className="mt-1 block rounded border border-slate-500 bg-white p-2"
           value={receivedOn}
+          max={todayInRhodeIsland()}
           onChange={(e) => setReceivedOn(e.target.value)}
           aria-describedby="received-on-hint"
         />

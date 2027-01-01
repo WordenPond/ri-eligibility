@@ -49,7 +49,9 @@ function Claim({ onLinked }: { onLinked: () => void }) {
       onLinked();
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0;
-      const key = status === 404 ? 'notUsable' : status === 429 ? 'tooMany' : 'failed';
+      // A code that can't be one (too long, say) is as unusable as one that isn't on record.
+      const key =
+        status === 404 || status === 422 ? 'notUsable' : status === 429 ? 'tooMany' : 'failed';
       setSaid({ key, alert: true });
     }
     setBusy(false);

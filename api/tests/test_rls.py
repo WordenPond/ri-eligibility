@@ -16,7 +16,6 @@ from app.core import audit as core_audit
 from app.core.audit import ActorType, AuditContext, AuditContextError, Purpose, acting_as
 from app.db.privileges import CONTEXT_POLICY, FTI_POLICY, FTI_TABLES, TABLE_PRIVILEGES
 from app.db.temporal import EvidenceSource
-from app.facts import REGISTRY
 from app.models.financial import Frequency, IncomeType
 from app.models.person import Person
 from app.services.evidence import Provenance
@@ -32,7 +31,6 @@ SELF = Provenance(source=EvidenceSource.SELF_ATTESTED)
 
 @pytest.fixture
 def fin(db_session: Session, register_facts: RegisterFacts) -> FinancialEvidence:
-    register_facts(REGISTRY)
     return FinancialEvidence(db_session)
 
 

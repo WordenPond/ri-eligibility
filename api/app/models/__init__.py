@@ -29,7 +29,10 @@ from app.models.financial import (
 from app.models.hearings import (
     HearingChannel,
     HearingDecision,
+    HearingDecisionText,
+    HearingNotice,
     HearingOutcome,
+    HearingReopening,
     HearingRequest,
     HearingSchedule,
 )
@@ -71,6 +74,7 @@ from app.models.person import (
     PersonStatus,
     SexAtBirth,
 )
+from app.models.report_run import ReportRun
 from app.models.restoration import RestorationRecord
 from app.models.staff import StaffMember
 from app.models.status import (
@@ -81,6 +85,7 @@ from app.models.status import (
     OtherCoverage,
 )
 from app.models.tmsis import MsisCase, MsisId
+from app.models.work import WorkItem, WorkMark, WorkQueue
 from app.models.x12 import ManagedCarePlan, X12Interchange, X12Member
 
 __all__ = [
@@ -111,7 +116,10 @@ __all__ = [
     "FtiIncome",
     "HearingChannel",
     "HearingDecision",
+    "HearingDecisionText",
+    "HearingNotice",
     "HearingOutcome",
+    "HearingReopening",
     "HearingRequest",
     "HearingSchedule",
     "IdentifierType",
@@ -149,6 +157,7 @@ __all__ = [
     "Relationship",
     "RelationshipCategory",
     "RelationshipType",
+    "ReportRun",
     "Residence",
     "ResidenceType",
     "Resource",
@@ -162,6 +171,9 @@ __all__ = [
     "StaffMember",
     "TaxDependentClaim",
     "TaxFilingIntent",
+    "WorkItem",
+    "WorkMark",
+    "WorkQueue",
     "X12Interchange",
     "X12Member",
 ]

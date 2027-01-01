@@ -141,7 +141,7 @@ describe('entering a household', () => {
     await userEvent.type(rate, '18.50');
     await click('Next');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Income 2, Paid hours a week: Enter hours in a week, from 0 to 168',
+      'Income 2, Paid hours a week: Enter hours in a week, more than 0 and at most 168',
     );
     const hours = g.getByLabelText(/^Paid hours a week/);
     expect(hours).toHaveAccessibleDescription(/add up the last four weeks and divide by four/);

@@ -58,6 +58,7 @@ Builds the **production** images and runs them as a production-like stack: nginx
 ```bash
 make deploy-local                      # build images, migrate, start, run 25 smoke checks
 open http://localhost:8080             # the app as a tester sees it
+make e2e                               # drive it in real browsers, with a video of every test
 make demo                              # example SNAP decisions, with a link to each
 open http://localhost:8080/api/docs    # interactive API docs
 make deploy-local DEPLOY_BIND=0.0.0.0  # also reachable from other machines on your LAN
@@ -78,4 +79,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). All changes to `main` go through pull re
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). PolicyEngine-US (AGPL-3.0) is used only as an optional test oracle in its own container, never imported or distributed: see [docs/licensing.md](docs/licensing.md).

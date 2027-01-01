@@ -21,7 +21,20 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ColumnElement,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    func,
+    select,
+    text,
+    union,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, DATERANGE, JSONB, TSTZRANGE, UUID, Range
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -48,6 +61,15 @@ def _held_property(name: str, public: str) -> Any:
             setattr(row, public, value)
 
     return property(get, put)
+
+
+def about(person_id: uuid.UUID) -> ColumnElement[bool]:
+    """Whether a determination is about this person, or has facts about them in it. Who else a
+    decision names is looked up by the database's own function, since row-level security keeps
+    the API from using the index on an array (migration 0042)."""
+    naming = func.rie_determinations_naming(person_id)
+    applied = select(Determination.id).where(Determination.person_id == person_id)
+    return Determination.id.in_(union(applied, select(naming)))
 
 
 class Determination(UUIDPrimaryKeyMixin, Base):
@@ -101,6 +123,8 @@ class Determination(UUIDPrimaryKeyMixin, Base):
             "ELSE num_nulls(input_snapshot, input_hash, trace, trace_hash) = 0 END",
             name="fti_apart",
         ),
+        # Used only through ``about``: see there.
+        Index("ix_determination_other_person_ids", "other_person_ids", postgresql_using="gin"),
     )
 
     def _held(self) -> "Determination | FtiDetermination":

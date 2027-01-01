@@ -21,8 +21,10 @@ describe('parseMoney', () => {
   );
 });
 
-it('today is the local calendar date, zero-padded', () => {
-  expect(today(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+it("today is Rhode Island's calendar date, zero-padded, wherever the browser is", () => {
+  // 03:30 UTC on the 6th is still the evening of the 5th in Rhode Island.
+  expect(today(new Date('2026-01-06T03:30:00Z'))).toBe('2026-01-05');
+  expect(today(new Date('2026-07-04T12:00:00Z'))).toBe('2026-07-04');
 });
 
 describe('people', () => {

@@ -138,14 +138,23 @@ TABLE_PRIVILEGES: dict[str, TableGrant] = {
     "eligibility_segment": EVIDENCE,
     # A record that a household was given a notice: insert-only.
     "notice_delivery": APP_APPEND,
-    # Fair hearings and appeals (#47): all three insert-only, like determination/notice_delivery.
+    # Fair hearings and appeals (#47): all insert-only, like determination/notice_delivery.
     "hearing_request": APP_APPEND,
     "hearing_schedule": APP_APPEND,
     "hearing_decision": APP_APPEND,
+    "hearing_decision_text": APP_APPEND,
+    "hearing_reopening": APP_APPEND,
+    "hearing_notice": APP_APPEND,
     # A record of whether a month's lost SNAP benefits are restored (#171): insert-only.
     "restoration": APP_APPEND,
+    # Federal reports as they were run to be submitted (#334, ADR 0012): insert-only totals.
+    "report_run": APP_APPEND,
     # Continuity across renewals (#45, ADR 0008): status and the renewal_due_date cache change.
     "eligibility_case": TableGrant(insert=True, update_columns=("status", "renewal_due_date")),
+    # The work queue's index (ADR 0013). Marks are written by rie_mark_work(), with its owner's
+    # rights, and nothing writes items yet.
+    "work_item": READ_ONLY,
+    "work_mark": READ_ONLY,
     # Federal tax information: same rights as evidence, but RLS also requires FTI access.
     "fti.fti_income": EVIDENCE,
     # The snapshot and trace of a determination that used FTI (#88): insert-only, like it.

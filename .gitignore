@@ -22,6 +22,7 @@ coverage/
 !api/params/**/coverage/
 playwright-report/
 test-results/
+e2e/.auth/
 
 # Environment & secrets — NEVER commit
 .env
@@ -53,3 +54,4 @@ data/
 /reports/
 api/.report/
 frontend/.report/
+.load/

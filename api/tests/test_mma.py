@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app import mma as cli
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource
-from app.facts import REGISTRY
 from app.models.determinations import Determination
 from app.models.person import IdentifierType, Person, SexAtBirth
 from app.models.status import MedicareEntitlement, MedicarePart
@@ -39,7 +38,6 @@ from app.services.mma import (
 )
 from app.services.person import DemographicsIn, NameIn, PersonService
 from app.services.status import StatusEvidence
-from tests.db_helpers import RegisterFacts
 from tests.test_determinations import CITE, setup  # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.db
@@ -51,11 +49,6 @@ BORN = date(1950, 5, 1)
 MBI = "1EG4TE5MK73"  # CMS's published sample MBI
 
 Setup = tuple[DeterminationService, uuid.UUID]
-
-
-@pytest.fixture(autouse=True)
-def _facts(register_facts: RegisterFacts) -> None:
-    register_facts(REGISTRY)
 
 
 # -- the codes ----------------------------------------------------------------------------

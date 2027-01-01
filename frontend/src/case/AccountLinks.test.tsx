@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../i18n';
 import type { AccountLink } from '../lib/accountLinks';
-import type { Case } from '../lib/people';
+import type { StaffCase } from '../lib/people';
 import type { Representative } from '../lib/representatives';
 import { uuid } from '../test/decisions';
 import { noTmsisRecords, renderApp, respond, stubApi, WORKER } from '../test/intake';
@@ -20,7 +20,10 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const CASE: Case = {
+const CASE: StaffCase = {
+  death: null,
+  medicare_number: null,
+  renewals: [],
   person_id: ROSA,
   given_name: 'Rosa',
   family_name: 'Prueba',
@@ -137,6 +140,7 @@ describe('online access', () => {
     expect(screen.queryByText('ABCD-EFGH-JKMN')).toBeNull();
 
     await userEvent.click(await access().findByRole('button', { name: 'End this access' }));
+    await userEvent.click(access().getByRole('button', { name: 'Yes: End this access' }));
     expect(await access().findByText(/ended December 3, 2026/)).toBeInTheDocument();
     expect(posts()[1]?.url).toBe(`/api${LINKS}/${uuid(811)}/end`);
   });

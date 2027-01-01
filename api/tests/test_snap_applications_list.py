@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Engine, event, func, select
 from sqlalchemy.orm import Session
 
 from app.models.audit import AuditEvent
@@ -274,3 +274,27 @@ def test_listing_decisions_is_audited(family: Family) -> None:
     event = after[-1]
     assert event.resource_type == "determination"
     assert event.fields == ["outcome", "created_at"]
+
+
+def test_a_longer_page_reads_nothing_more_often(family: Family) -> None:
+    """The policy figures were read again for each row, which made this the slowest everyday page
+    (docs/architecture/load-test.md)."""
+
+    def statements() -> int:
+        sent: list[str] = []
+
+        def count(*args: Any) -> None:
+            sent.append(args[2])
+
+        event.listen(Engine, "before_cursor_execute", count)
+        try:
+            assert family.api.get(URL, headers=family.worker).status_code == 200
+        finally:
+            event.remove(Engine, "before_cursor_execute", count)
+        return sum("parameter_value" in s for s in sent)
+
+    _submit_on(family, date(2026, 11, 1))
+    assert statements() == 1
+    for day in (2, 3, 4):
+        _submit_on(family, date(2026, 11, day))
+    assert statements() == 1

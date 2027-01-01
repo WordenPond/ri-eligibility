@@ -1,10 +1,11 @@
 """Reports and metrics (ADR 0012, #332): docs/architecture/reports.md. Totals only: never a row
 about a person, or a person's id."""
 
+import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # Told by the rule that decides them: EAD and LTSS are one program elsewhere.
 type ReportedProgram = Literal["snap", "magi", "ead", "ltss", "msp"]
@@ -118,3 +119,57 @@ class MeasureOut(_Out):
 class ComplianceOut(ReportOut):
     measures: list[MeasureOut]
     explanations: dict[str, str]
+
+
+class _RunIn(BaseModel):
+    """``updates``: the earlier run of the same period that this one is submitted in place of."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    as_of: datetime | None = None
+    updates: uuid.UUID | None = None
+
+
+class QuarterRunIn(_RunIn):
+    """A form for a quarter of a federal fiscal year."""
+
+    report: Literal["fns_366b"]
+    fiscal_year: int = Field(ge=2000, le=2100)
+    quarter: int = Field(ge=1, le=4)
+
+
+class MonthRunIn(_RunIn):
+    """A form for a calendar month."""
+
+    report: Literal[
+        "performance_indicators", "eligibility_processing", "eligibility_processing_update"
+    ]
+    year: int = Field(ge=2000, le=2100)
+    month: int = Field(ge=1, le=12)
+
+
+type RunIn = Annotated[QuarterRunIn | MonthRunIn, Field(discriminator="report")]
+
+
+class RunSummaryOut(_Out):
+    """A report that was run to be submitted, without its figures. ``run_by``: an actor id."""
+
+    id: uuid.UUID
+    report: str
+    version: int
+    since: date
+    until: date
+    as_of: datetime
+    run_at: datetime
+    run_by: str
+    release: str | None
+    demo: bool
+    updates: uuid.UUID | None
+
+
+class RunOut(RunSummaryOut):
+    form: FormOut
+
+
+class RunsOut(_Out):
+    runs: list[RunSummaryOut]
+    more: bool  # there are older ones

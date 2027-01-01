@@ -130,6 +130,72 @@ const TASKS: Tasks = {
       due: '2027-10-15',
     },
   ],
+  hearings: [
+    {
+      application_id: uuid(1701),
+      kind: 'msp',
+      ...named(LEO, 'Leo'),
+      hearing_id: uuid(1711),
+      step: 'redecide',
+      requested_on: '2026-10-01',
+      expedited: false,
+      scheduled_for: null,
+      decide_by: null,
+      on_hold: false,
+      redecide_month: '2026-11-01',
+      notice_due: true,
+      notice_by: null,
+      demo: true,
+    },
+    {
+      application_id: uuid(1702),
+      kind: 'magi',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1712),
+      step: 'schedule',
+      requested_on: '2026-12-01',
+      expedited: true,
+      scheduled_for: null,
+      decide_by: '2026-12-10',
+      on_hold: false,
+      redecide_month: null,
+      notice_due: false,
+      notice_by: null,
+      demo: false,
+    },
+    {
+      application_id: uuid(1703),
+      kind: 'ltss',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1713),
+      step: 'decide',
+      requested_on: '2026-11-01',
+      expedited: false,
+      scheduled_for: '2027-01-15T15:00:00Z',
+      decide_by: null,
+      on_hold: true,
+      redecide_month: null,
+      notice_due: true,
+      notice_by: '2026-12-31',
+      demo: false,
+    },
+    {
+      application_id: uuid(1704),
+      kind: 'snap',
+      ...named(ANA, 'Ana'),
+      hearing_id: uuid(1714),
+      step: 'notice',
+      requested_on: '2026-10-05',
+      expedited: false,
+      scheduled_for: null,
+      decide_by: null,
+      on_hold: false,
+      redecide_month: null,
+      notice_due: true,
+      notice_by: '2026-12-20',
+      demo: false,
+    },
+  ],
   unfinished: [
     {
       submission_key: uuid(1401),
@@ -264,6 +330,7 @@ describe('the work waiting', () => {
       renewals: [],
       restorations: [],
       reminders: [],
+      hearings: [],
       unfinished: [],
     });
     expect(await screen.findByText('Every application is decided.')).toBeInTheDocument();
@@ -272,6 +339,7 @@ describe('the work waiting', () => {
     expect(screen.getByText('No renewal is due within its notice lead time.')).toBeInTheDocument();
     expect(screen.getByText('No month is waiting to be restored.')).toBeInTheDocument();
     expect(screen.getByText('No reminder letter is due this month.')).toBeInTheDocument();
+    expect(screen.getByText('No hearing is waiting.')).toBeInTheDocument();
     expect(screen.getByText('No application is waiting to be finished.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the unfinished applications' })).toBeNull();
   });
@@ -296,9 +364,13 @@ describe('the work waiting', () => {
       reason: 'agency_error',
       demo: false,
     };
+    let reads = 0;
     const { posts } = stubApi({
       permissions: WORKER,
-      get: { '/v1/tasks': () => respond(200, TASKS) },
+      // Once restored, the month is no longer owed: the list is read again and shows that.
+      get: {
+        '/v1/tasks': () => respond(200, reads++ === 0 ? TASKS : { ...TASKS, restorations: [] }),
+      },
       post: () => respond(201, restored),
     });
     const { container } = renderApp('/tasks');
@@ -311,6 +383,7 @@ describe('the work waiting', () => {
 
     await userEvent.click(within(row).getByRole('button', { name: 'Restore February 2027' }));
     expect(await screen.findByRole('status')).toHaveTextContent('February 2027: $306 restored.');
+    await screen.findByRole('heading', { level: 2, name: 'Months to restore (0)' });
     expect(posts()).toEqual([
       expect.objectContaining({
         url: `/api/v1/snap/applications/${uuid(1501)}/restoration`,
@@ -344,6 +417,42 @@ describe('the work waiting', () => {
     show(TASKS, ['determination:read']);
     await screen.findByRole('heading', { level: 2, name: 'Months to restore (1)' });
     expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument();
+  });
+
+  it('lists the hearings to schedule, to decide and to decide again', async () => {
+    const { container } = show(TASKS, [...WORKER, 'hearing:record']);
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (4)' });
+    const [again, day, officer, tell] = queue(/^Hearings/)
+      .getAllByRole('row')
+      .slice(1) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+    expect(again).toHaveTextContent('A new decision for November 2026');
+    expect(within(again).getByRole('link', { name: 'Open the application' })).toHaveAttribute(
+      'href',
+      `/msp/applications/${uuid(1701)}?month=2026-11-01`,
+    );
+    expect(day).toHaveTextContent('December 1, 2026 (expedited)December 10, 2026');
+    expect(day).toHaveTextContent('A day for the hearing.');
+    expect(await within(day).findByRole('link', { name: 'Open the hearing' })).toHaveAttribute(
+      'href',
+      `/hearings/${uuid(1712)}`,
+    );
+    expect(officer).toHaveTextContent('Not known while a delay goes on');
+    expect(officer).toHaveTextContent('Set for January 15, 2027 at 10:00');
+    expect(officer).toHaveTextContent(
+      'The household to be told of the day. To be given by December 31, 2026.',
+    );
+    expect(again).toHaveTextContent('The household to be told how it ended.');
+    expect(day).not.toHaveTextContent('to be told');
+    expect(tell).toHaveTextContent(
+      'The household to be told how it ended. To be given by December 20, 2026.',
+    );
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('leads to a hearing only for who may open it', async () => {
+    show();
+    await screen.findByRole('heading', { level: 2, name: 'Hearings (4)' });
+    expect(screen.queryByRole('link', { name: 'Open the hearing' })).not.toBeInTheDocument();
   });
 
   it('says when it cannot be loaded', async () => {

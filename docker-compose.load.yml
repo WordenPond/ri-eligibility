@@ -1,0 +1,78 @@
+# The load test (docs/architecture/load-test.md): its own database, the production API image, and
+# the tool that fills one and measures the other. SYNTHETIC DATA ONLY. Publishes no port.
+#   make load-test CASES=30000     make load-test-clean
+name: rie-load
+
+x-env: &env
+  SECRET_KEY: local-dev-only-secret-key-change-me-0123456789
+  DATABASE_URL: postgresql://rie_api:rie_api_local_dev@db:5432/rie_load  # gitleaks:allow (load test only)
+  ALLOW_SYNTHETIC_IDENTIFIERS: "true"
+  # Real decisions, not demos: the figures are marked as reviewed in this database only.
+  DEMO_MODE: "false"
+  LOG_LEVEL: WARNING
+  # Load test only, deliberately non-secret keys (base64 of readable 32-byte strings).
+  PII_KEYS: '{"dev1":"ZGV2LW9ubHktcGlpLWtleS1ub3Qtc2VjcmV0LTAwMDE="}'  # gitleaks:allow (load test only)
+  PII_ACTIVE_KEY_ID: dev1
+  BLIND_INDEX_KEY: ZGV2LW9ubHktYmxpbmQtaW5kZXgtbm90LXNlY3JldCE=  # gitleaks:allow (load test only)
+  # The tool signs its own sign-ins, and serves the key that checks them.
+  OIDC_ISSUER: https://idp.load.invalid/realms/ri-eligibility
+  OIDC_JWKS_URL: http://tool:9100/jwks
+
+services:
+  db:
+    image: postgres:18
+    cpus: 4
+    mem_limit: 6g
+    shm_size: 1g
+    environment:
+      POSTGRES_USER: rie
+      POSTGRES_PASSWORD: rie_local_dev  # gitleaks:allow (load test only)
+      POSTGRES_DB: rie_load
+    # full_page_writes off: loads faster, and nothing here has to survive a crash.
+    command: >-
+      postgres -c shared_preload_libraries=pg_stat_statements -c shared_buffers=2GB
+      -c effective_cache_size=4GB -c max_wal_size=2GB -c wal_recycle=off -c full_page_writes=off
+    volumes:
+      - load_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rie -d rie_load"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./api
+      target: prod
+    cpus: 3
+    mem_limit: 5g
+    environment:
+      <<: *env
+      ENVIRONMENT: staging
+    command:
+      ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+       "--workers", "4"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  tool:
+    build:
+      context: ./api
+      target: dev
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *env
+      ENVIRONMENT: test
+      MIGRATION_DATABASE_URL: postgresql://rie:rie_local_dev@db:5432/rie_load  # gitleaks:allow (load test only)
+    volumes:
+      - ./api:/app
+      - ./.load:/load
+    entrypoint: ["python", "-m", "loadtest"]
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["tools"]
+
+volumes:
+  load_pgdata:
