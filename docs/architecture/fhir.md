@@ -52,8 +52,8 @@ code, or with a wider code that is certainly true: an aunt or uncle is `EXT`, ex
 - **Income, resources, disability and immigration status.** FHIR has no resource for means-tested
   facts, and administering coverage doesn't need them.
 - **Race, ethnicity and language.** FHIR R4 has no element for the first two; US Core's extensions
-  do. What is on record doesn't say whether SNAP or Medicaid asked, and what SNAP asked may not be
-  sent (7 CFR 272.1(c)). The language on record is a placeholder unless someone was asked.
+  do. Not mapped yet. The language on record is a placeholder unless someone was asked, so it
+  isn't sent.
 
 What is left out of a bundle that could have been expected in it is counted by a reason in
 `REASONS`, and the command prints each count in words, never whom it is about.

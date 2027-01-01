@@ -7,7 +7,7 @@ The policy figures are loaded as if a person had reviewed them, in the test data
 import logging
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -18,23 +18,20 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Environment, get_settings
 from app.db.temporal import EvidenceSource, VerificationStatus
-from app.facts import REGISTRY as FACT_TYPES
 from app.models.facts import PersonFact
 from app.models.financial import Income
 from app.models.person import IdentifierType, PersonIdentifier
 from app.notices.snap import RHODE_ISLAND
 from app.services import magi_verification
 from app.services.evidence import Provenance
-from app.services.facts import PersonFactService, current_attributes, sync_registry
+from app.services.facts import PersonFactService, current_attributes
 from app.services.income_data import (
     IncomeDataRefusedError,
     IncomeFound,
     SyntheticIncomeData,
     get_income_data_client,
 )
-from app.services.parameters import load_parameters
 from tests.auth_helpers import bearer
-from tests.figures import reviewed_figures
 from tests.test_magi_applications import FILED, URL, alone, body
 
 pytestmark = pytest.mark.db
@@ -46,10 +43,7 @@ DIGITS = "900123456"
 
 @pytest.fixture
 def reviewed(owner_session: Session) -> None:
-    sync_registry(owner_session, FACT_TYPES)
-    owner_session.commit()
-    load_parameters(owner_session, reviewed_figures())
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 @pytest.fixture
@@ -299,7 +293,10 @@ def test_after_30_days_income_never_proved_denies(
 ) -> None:
     application = filed(api, worker, ssn=SSN)["application_id"]
     sources.records[DIGITS] = IncomeFound(Decimal("2200.00"), "swica")
-    asked = datetime.now(UTC) - timedelta(days=31)
+    # Noon on a day in Rhode Island: 31 times 24 hours ago is only 30 days there late in the evening
+    # when the clocks changed in between.
+    checked_day = datetime.now(RHODE_ISLAND).date() - timedelta(days=31)
+    asked = datetime.combine(checked_day, time(12), RHODE_ISLAND)
 
     class Then(datetime):
         @classmethod

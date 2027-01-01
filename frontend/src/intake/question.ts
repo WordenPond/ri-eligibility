@@ -59,3 +59,10 @@ export function ageOn(birth: string, on: string): number {
   const years = Number(on.slice(0, 4)) - Number(birth.slice(0, 4));
   return on.slice(5) < birth.slice(5) ? years - 1 : years;
 }
+
+/** The answer as it stands: one naming someone who is no longer a choice (removed from the
+ * household, or no longer a spouse) is no answer, though it was typed once. */
+export function currentAnswer(question: Question, text: string): string {
+  if (question.kind !== 'person' || !text || !question.values) return text;
+  return question.values.includes(text) ? text : '';
+}

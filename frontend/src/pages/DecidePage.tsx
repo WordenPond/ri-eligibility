@@ -17,17 +17,18 @@ import { AnswersLink } from '../record/AnswersLink';
 import { NacLink } from '../record/NacLink';
 import { personLabel } from '../intake/labels';
 import { decideSnapApplication, listDeterminations } from '../lib/determinations';
-import { longDate, moment, monthOf } from '../lib/format';
+import { longDate, moment, monthOf, todayInRhodeIsland } from '../lib/format';
 import { getSnapApplication, type SnapApplication } from '../lib/snapApplications';
 
 /** How many later months can be picked. The API knows when the certification period ends. */
 const MONTHS_AHEAD = 12;
 
-/** The first days of the months after this one, as YYYY-MM-DD. */
+/** The first days of the months after this one in Rhode Island, as YYYY-MM-DD: the API refuses a
+ * month that has begun. */
 function laterMonths(): string[] {
-  const now = new Date();
+  const [year, month] = todayInRhodeIsland().split('-').map(Number) as [number, number];
   return Array.from({ length: MONTHS_AHEAD }, (_, n) =>
-    new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1 + n, 1)).toISOString().slice(0, 10),
+    new Date(Date.UTC(year, month + n, 1)).toISOString().slice(0, 10),
   );
 }
 

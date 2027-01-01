@@ -59,7 +59,7 @@ class Person(UUIDPrimaryKeyMixin, CreatedAtMixin, CreatedByMixin, Base):
         str_enum(PersonStatus), default=PersonStatus.ACTIVE
     )
     merged_into_person_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("person.id")
+        UUID(as_uuid=True), ForeignKey("person.id"), index=True
     )
 
 

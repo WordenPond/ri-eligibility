@@ -10,7 +10,7 @@ import {
   UNKNOWN,
   type Question,
 } from './questions';
-import { chosen } from './question';
+import { chosen, currentAnswer } from './question';
 
 type Sent = { [key: string]: string | string[] | number | boolean | null | Sent };
 
@@ -29,7 +29,7 @@ function answered(questions: Question[], answers: Answers): Sent {
   const sent: Sent = {};
   for (const question of questions) {
     if (question.unsent) continue;
-    const text = (answers[question.name] ?? '').trim();
+    const text = currentAnswer(question, (answers[question.name] ?? '').trim());
     if (!text || text === UNKNOWN || text === HAS_NUMBER) continue;
     let at = sent;
     for (const step of question.path.slice(0, -1)) at = (at[step] ??= {}) as Sent;

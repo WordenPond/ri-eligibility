@@ -4,23 +4,25 @@ docs/architecture/reports.md.
 Source: the Data Report Specifications, version 5 (June 2026); OMB 0938-1148, CMS-10398 #66;
 Social Security Act 1902(a)(6), (a)(75); 42 CFR 435.562. Everything is as of the last day of the
 month: "States should not make corrections to reflect work completed after the last day of the
-month". The later update of renewals still pending then (section III) is #334's.
+month". The update of the same report (section III) says what became, in the three months after, of
+the renewals still pending then.
 """
 
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.reports.engagement import begins, engaged
+from app.reports.engagement import begins, how_engaged
 from app.reports.figures import Lines, header
 from app.reports.reasons import procedural
 from app.reports.records import ONE_DAY, Begun, Decision, Due, Records
 from app.rules.programs.magi.community_engagement import NOT_ANSWERED, NOT_MET, NOT_SHOWN
+from app.rules.programs.snap.certification import add_months
 from app.schemas.reports import FormOut
 
 # 2: metrics 12 and 13 are counted (#364). 3: 4, 6 and 7 are, and 5 leaves out renewals nobody has
@@ -28,6 +30,7 @@ from app.schemas.reports import FormOut
 VERSION = 3
 SOURCE = "https://www.medicaid.gov/resources-for-states/downloads/ep-data-specs-v5.pdf"
 PENDING_DAYS = 90  # the form's own: hearings "pending more than 90 days", expedited ones too
+UPDATED_AFTER_MONTHS = 3  # the form's own: "as of" three full months after the month
 TITLES = {
     "1": "Applications pending from before the unwinding period",
     "2": "Of metric 1, completed",
@@ -79,7 +82,33 @@ Result = Literal["ex_parte", "form", "pending", "ineligible", "procedural"]
 ORDER: tuple[Result, ...] = ("form", "ex_parte", "pending", "ineligible", "procedural")
 
 
+def outcomes_day(since: date) -> date:
+    """The day the update of a month's report is as of: the last of the third month after it."""
+    return add_months(since, UPDATED_AFTER_MONTHS + 1) - timedelta(days=1)
+
+
 def eligibility_processing(session: Session, since: date, until: date, as_of: datetime) -> FormOut:
+    return _report("eligibility_processing", session, since, until, as_of)
+
+
+def eligibility_processing_update(
+    session: Session, since: date, until: date, as_of: datetime
+) -> FormOut:
+    """The month's report again, with what became of the renewals that were pending (metric 5 and 9
+    to 13). The other metrics are as of the end of the month, as before."""
+    return _report(
+        "eligibility_processing_update", session, since, until, as_of, outcomes_day(since)
+    )
+
+
+def _report(
+    name: str,
+    session: Session,
+    since: date,
+    until: date,
+    as_of: datetime,
+    outcomes_on: date | None = None,
+) -> FormOut:
     records = Records(session, as_of)
     texts = dict(TEXTS)
     lines = Lines(TITLES, texts)
@@ -88,6 +117,17 @@ def eligibility_processing(session: Session, since: date, until: date, as_of: da
     renewals = _renewals(records, until)
     due = _beneficiaries(r for r in renewals if r.due.last_day >= since)
     results = [(r.result, r.decision) for r in due]
+    if outcomes_on is not None:
+        theirs: dict[uuid.UUID, list[Renewal]] = defaultdict(list)
+        for r in renewals:
+            if r.due.last_day >= since:
+                theirs[r.due.person].append(r)
+        results = [
+            _outcome(records, theirs[r.due.person], outcomes_on)
+            if r.result == "pending"
+            else (r.result, r.decision)
+            for r in due
+        ]
     unsure = PERHAPS if any(r.begun.by(until) is None for r in due) else None
     count = {name: sum(r == name for r, _ in results) for name in ORDER}
     lines.put("5", len(results), unsure)
@@ -111,7 +151,7 @@ def eligibility_processing(session: Session, since: date, until: date, as_of: da
     )
     _community_engagement(lines, records, results, since)
     return FormOut(
-        **header("eligibility_processing", records, since, until),
+        **header(name, records, since, until),
         edition="Data Report Specifications, version 5 (June 2026)",
         source=SOURCE,
         version=VERSION,
@@ -148,6 +188,22 @@ def _beneficiaries(renewals: Iterable[Renewal]) -> list[Renewal]:
     for r in renewals:
         people[r.due.person].append(r)
     return [min(each, key=lambda r: ORDER.index(r.result)) for each in people.values()]
+
+
+def _outcome(
+    records: Records, renewals: list[Renewal], last: date
+) -> tuple[Result, Decision | None]:
+    """What became of a beneficiary whose renewal was pending: the first outcome, looked for day by
+    day until ``last``. What came after it changes nothing: neither a form sent back once coverage
+    ended nor a change in circumstances is an update (section III.C.2)."""
+    day = renewals[0].due.month
+    while True:
+        [found] = _beneficiaries(
+            Renewal(r.due, r.begun, *_result(records, r.due, day)) for r in renewals
+        )
+        if found.result != "pending" or day >= last:
+            return found.result, found.decision
+        day += ONE_DAY
 
 
 def _initiated(lines: Lines, records: Records, since: date, until: date) -> None:
@@ -234,8 +290,7 @@ def _community_engagement(
     if any(d.fti for d in renewed):
         lines.blank(CE_FTI, "9", "10", "11")
     else:
-        found = records.concluded(renewed)
-        how = [engaged(found[d.id]) for d in renewed]
+        how = how_engaged(records, renewed)
         for line, way in (("9", "excluded"), ("10", "shown"), ("11", "hardship")):
             lines.put(line, how.count(way))
     if any(

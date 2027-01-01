@@ -92,11 +92,8 @@ def fns_366b(session: Session, since: date, until: date, as_of: datetime) -> For
     made = [d for d in within(records.at_application, since, until) if d.application.kind == "snap"]
     initial = [d for d in made if d.recertifies is None]
     renewals = [d for d in made if d.recertifies is not None]
-    expedited = [
-        d
-        for d in initial
-        if d.passed and records.concluded([d]).get(d.id, {}).get("expedited") is True
-    ]
+    said = records.concluded(d for d in initial if d.passed)
+    expedited = [d for d in initial if said.get(d.id, {}).get("expedited") is True]
     lines = Lines(TITLES, TEXTS)
     first = _row(
         lines, "3", initial, lambda d: limits.snap_decision(params, d.application.filed_on)
@@ -181,7 +178,7 @@ def _hearings(
     lines.put("7(f)", len(withdrawn), NO_SHOWS)
     try:
         late = sum(
-            h.decided_on > limits.snap_postponed(params, h.requested_on, h.delays)
+            h.decided_on > limits.snap_postponed(params, h.counts_from, h.delays)
             for h in decided
             if h.decided_on is not None and h.outcome not in ENDED
         )

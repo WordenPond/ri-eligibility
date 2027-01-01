@@ -5,6 +5,7 @@
 # RFC 6238's published TOTP test key ("12345678901234567890" in base32), in a test of the
 # realm's second factor (#19); later commits mark the line with gitleaks:allow.
 7dfbc59a4052f2edf38a2f66bdb80f4a43877af2:scripts/report/test_realm.py:generic-api-key:123
+a14bb15a0791827b4e31d21e1949f3559917d58f:scripts/report/test_realm.py:generic-api-key:123
 
 # A parameter-store lookup key string in a test (`x12_834.capitation_rate`), not a secret;
 # flagged by entropy alone (closes #51). Later commits mark the line with gitleaks:allow.

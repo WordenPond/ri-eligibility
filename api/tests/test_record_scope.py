@@ -44,6 +44,7 @@ Mint = Callable[..., str]
 
 # Tables whose rows are about nobody: the rules' own figures and fact types.
 ABOUT_NOBODY = {
+    "report_run",  # totals only; the permission report:run is the gate (ADR 0012)
     "fact_type",
     "parameter_load",
     "parameter_value",
@@ -266,11 +267,7 @@ def filed(api: TestClient, mint: Mint, registered: None) -> Iterator[dict[str, A
 
 @pytest.fixture
 def registered(owner_session: Session) -> None:
-    from app.facts import REGISTRY
-    from app.services.facts import sync_registry
-
-    sync_registry(owner_session, REGISTRY)
-    owner_session.commit()
+    """On record for every test: tests/conftest.py plants them."""
 
 
 def test_an_assister_finds_only_the_applications_they_filed(

@@ -392,6 +392,13 @@ production (`409 refused`, and nothing is recorded). The real service is asked w
 - **Every check is kept** as the registered fact `snap_status_check` (273.2(f)(10)(v)). MAGI's
   `status_check` is another fact, because it begins a Medicaid reasonable opportunity period.
 
+### On screen
+
+"Ask electronic sources" on the page of an application's answers and proof
+(`frontend/src/record/SnapChecks.tsx`) asks for either check. It shows the counts and reads the records
+again, so that what was found is in the list above it. When a status wasn't confirmed it says that
+Form G-845 has to be sent and recorded.
+
 ## The history of a record
 
 `GET /v1/snap/applications/{id}/history` (#156) gives every version of every record that was ever on

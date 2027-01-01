@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/useAuth';
 import { usePrivateQuery } from '../auth/usePrivateQuery';
 import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { CheckField, SelectField, TextField } from '../components/fields';
 import { Loaded } from '../components/Loaded';
 import { ApiError } from '../lib/api';
@@ -245,9 +246,9 @@ function EndForm({
         value={on}
         onChange={setOn}
       />
-      <Button busy={saving} onClick={() => void end()}>
+      <ConfirmButton busy={saving} onConfirm={end}>
         {t('person.representatives.end')}
-      </Button>
+      </ConfirmButton>
       <Problems keys={problems} />
     </div>
   );

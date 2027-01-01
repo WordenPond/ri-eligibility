@@ -21,6 +21,7 @@ import { taskOf } from '../record/items';
 import { OpenList } from '../record/OpenList';
 import { ProofForm } from '../record/ProofForm';
 import { RecordList } from '../record/RecordList';
+import { SnapChecks } from '../record/SnapChecks';
 import type { Task } from '../record/task';
 import { useRecordWords } from '../record/useRecordWords';
 
@@ -196,6 +197,7 @@ function Answers({
             />
             <RecordList records={records} people={ids} words={recordWords} onOpen={open} />
           </section>
+          <SnapChecks applicationId={application.application_id} refresh={refresh} />
           <AddAnswer people={ids} words={recordWords} onOpen={open} />
           <section className="mb-8">
             <h2 className="mb-2 text-xl font-bold">{t('record.changes.title')}</h2>
@@ -228,8 +230,10 @@ function Records({ found, item }: { found: Case; item: string }) {
   const id = found.application.application_id;
   const applied = found.application.application_date;
   const [on, setOn] = useState(applied);
-  const query = usePrivateQuery(['records', id, on], (token) =>
-    getRecords(id, token, on === applied ? undefined : on),
+  const query = usePrivateQuery(
+    ['records', id, on],
+    (token) => getRecords(id, token, on === applied ? undefined : on),
+    { keepPrevious: true },
   );
   const joined = usePrivateQuery(['joined', id], (token) => getJoined(id, token));
   const refresh = () => Promise.all([query.refetch(), joined.refetch()]);
