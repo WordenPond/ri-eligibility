@@ -1,0 +1,46 @@
+# A throwaway cluster on this machine: make k8s-local. SYNTHETIC DATA ONLY, never a deployment.
+# It adds what a real one gets from its operator: a database, a sign-in service and secrets.
+# scripts/k8s-local.sh writes the .env files here (ignored by git) from .env.deploy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ri-eligibility
+resources:
+  - ../base
+  - db.yaml
+  - keycloak.yaml
+configMapGenerator:
+  - name: api
+    behavior: merge
+    literals:
+      - ENVIRONMENT=staging
+      - ALLOW_SYNTHETIC_IDENTIFIERS=true
+      - DEMO_MODE=true
+      - OIDC_ISSUER=http://localhost:8090/auth/realms/ri-eligibility
+      - OIDC_JWKS_URL=http://keycloak:8080/auth/realms/ri-eligibility/protocol/openid-connect/certs
+  - name: web
+    behavior: merge
+    literals:
+      - AUTH_UPSTREAM=keycloak.ri-eligibility.svc.cluster.local:8080
+  - name: realm
+    files:
+      - ../../../keycloak/ri-eligibility-realm.json
+  - name: theme
+    files:
+      - ../../../keycloak/themes/ri-eligibility/login/theme.properties
+      - ../../../keycloak/themes/ri-eligibility/login/resources/css/ri-eligibility.css
+secretGenerator:
+  - name: api
+    envs: [.env.api]
+  - name: migrate
+    envs: [.env.migrate]
+  - name: db
+    envs: [.env.db]
+  - name: keycloak
+    envs: [.env.keycloak]
+patches:
+  # Reached at http://localhost:8090. "Local" keeps the user's address for the audit log.
+  - target: { kind: Service, name: web }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/externalTrafficPolicy, value: Local }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30080 }

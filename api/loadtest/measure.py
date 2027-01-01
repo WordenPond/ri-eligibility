@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 
 from app import demo
 from app.synthetic.generator import generate
-from loadtest.office import bearer, connect, jwks, signing_key
+from loadtest.office import bearer, connect, jwks, owner_dsn, signing_key
 
 TARGET = 1.0  # seconds for a page (ADR 0013)
 AT_MOST = 60.0  # seconds before a request is given up
@@ -283,6 +284,56 @@ def answered(response: httpx.Response) -> str:
         return status
 
 
+class Watch:
+    """What the API's connections are doing while a crowd works, asked every ``EVERY`` seconds.
+    ``waiting``: how many seconds the connections spent, together, waiting for the audit log's
+    lock. All copies take turns at it."""
+
+    EVERY = 0.1
+
+    def __init__(self) -> None:
+        self.most = 0
+        self.waiting = 0.0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._look, daemon=True)
+
+    def _look(self) -> None:
+        with self._db as db:
+            before = time.monotonic()
+            while True:
+                row = db.execute(
+                    "SELECT count(*), count(*) FILTER (WHERE wait_event_type = 'Lock' "
+                    "AND wait_event = 'advisory') FROM pg_stat_activity "
+                    "WHERE usename = 'rie_api' AND datname = current_database()"
+                ).fetchone()
+                now = time.monotonic()
+                self.saw(*(row or (0, 0)), now - before)
+                before = now
+                if self._stop.wait(self.EVERY):
+                    return
+
+    def saw(self, connections: int, waiting: int, seconds: float) -> None:
+        self.most = max(self.most, connections)
+        self.waiting += waiting * seconds
+
+    def __enter__(self) -> "Watch":
+        # Connected before the crowd starts: on a busy machine that alone can take a second.
+        self._db = psycopg.connect(owner_dsn(), autocommit=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._stop.set()
+        self._thread.join()
+
+
+def chain_problems() -> int:
+    """How many events of the audit log don't follow from the one before."""
+    with connect() as db:
+        row = db.execute("SELECT count(*) FROM rie_audit_verify()").fetchone()
+    return int(row[0]) if row else 0
+
+
 def together(
     url: str, headers: dict[str, dict[str, str]], workers: int, seconds: float
 ) -> dict[str, Any]:
@@ -312,10 +363,11 @@ def together(
 
     threads = [threading.Thread(target=partial(work, n)) for n in range(workers)]
     began = time.monotonic()
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    with Watch() as watch:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
     took, every = time.monotonic() - began, sorted(t for some in times.values() for t in some)
     return {
         "workers": workers,
@@ -325,12 +377,21 @@ def together(
         "p95": round(every[int(len(every) * 0.95)], 3),
         "slowest": round(every[-1], 3),
         "failed": failed,
+        "connections": watch.most,
+        "waiting_for_audit_lock": round(watch.waiting, 1),
         "middle_by_page": {n: round(statistics.median(t), 3) for n, t in times.items() if t},
     }
 
 
 def measure(
-    work: Path, url: str, only: list[str], skip: list[str], workers: list[int], seconds: float
+    work: Path,
+    url: str,
+    only: list[str],
+    skip: list[str],
+    workers: list[int],
+    seconds: float,
+    copies: int | None = None,
+    crowds_only: bool = False,
 ) -> dict[str, Any]:
     key, sample = signing_key(work), Sample()
     headers = {
@@ -338,7 +399,7 @@ def measure(
         for role, sub in ((W, "load-worker-0001"), (S, "load-supervisor"), (A, "load-auditor"))
     }
     pages = tuple(p for p in PAGES if not only or any(o in p.name for o in only))
-    pages = tuple(p for p in pages if not any(o in p.name for o in skip))
+    pages = () if crowds_only else tuple(p for p in pages if not any(o in p.name for o in skip))
     print(f"{sample.applications} applications", flush=True)
     with sign_ins(work), httpx.Client(base_url=url, timeout=AT_MOST) as client:
         client.get("/v1/snap/applications?page_size=1", headers=headers[W])  # warms it up
@@ -353,6 +414,11 @@ def measure(
         "statements": statements,
         "together": crowds,
     }
-    name = f"results-{sample.applications}{'-' + only[0].replace(' ', '-') if only else ''}.json"
+    if copies is not None:
+        out |= {"copies": copies, "chain_problems": chain_problems()}
+        print(f"copies {copies}: audit chain problems {out['chain_problems']}", flush=True)
+    which = f"-copies-{copies}" if copies is not None else ""
+    which += "-" + only[0].replace(" ", "-") if only else ""
+    name = f"results-{sample.applications}{which}.json"
     (work / name).write_text(json.dumps(out, indent=1))
     return out

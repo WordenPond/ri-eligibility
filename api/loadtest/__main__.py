@@ -27,6 +27,8 @@ def main(argv: list[str]) -> int:
     three.add_argument("--skip", action="append", default=[], help="and not these")
     three.add_argument("--workers", type=int, nargs="*", default=[8, 32])
     three.add_argument("--seconds", type=float, default=20)
+    three.add_argument("--copies", type=int, help="how many copies of the API there are, to note")
+    three.add_argument("--crowds-only", action="store_true", help="not one page at a time")
     args = parser.parse_args(argv)
     configure_logging("ERROR", False)
     work = Path(os.environ.get("LOAD_WORK", "/load"))
@@ -48,7 +50,16 @@ def main(argv: list[str]) -> int:
             work, args.first, args.last, args.audited, args.processes, datetime.now(UTC).date()
         )
     elif args.command == "measure":
-        measure.measure(work, args.url, args.only, args.skip, args.workers, args.seconds)
+        measure.measure(
+            work,
+            args.url,
+            args.only,
+            args.skip,
+            args.workers,
+            args.seconds,
+            args.copies,
+            args.crowds_only,
+        )
     return 0
 
 

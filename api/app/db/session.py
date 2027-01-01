@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.db import context as _context  # noqa: F401  (installs the RLS context hook)
 
+READINESS_SECONDS = 2
+
 
 def _psycopg(url: object) -> str:
     return str(url).replace("postgresql://", "postgresql+psycopg://", 1)
@@ -41,6 +43,25 @@ def get_audit_engine() -> Engine:
     for another connection, so they always come free."""
     s = get_settings()
     return _engine(s.database_url, pool_size=s.audit_pool_size, max_overflow=0)
+
+
+@lru_cache
+def get_readiness_engine() -> Engine:
+    """The one connection ``/readyz`` asks with, so that a copy whose requests hold every other
+    connection still answers. It gives up within seconds: a check that waits is no answer."""
+    return create_engine(
+        _psycopg(get_settings().database_url),
+        pool_pre_ping=True,
+        hide_parameters=True,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=READINESS_SECONDS,
+        connect_args={
+            "connect_timeout": READINESS_SECONDS,
+            "tcp_user_timeout": READINESS_SECONDS * 1000,
+            "options": f"-c statement_timeout={READINESS_SECONDS * 1000}",
+        },
+    )
 
 
 @lru_cache

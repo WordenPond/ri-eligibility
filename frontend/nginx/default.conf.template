@@ -1,6 +1,19 @@
 # Rendered at container start by the nginx image's envsubst step.
-# Only defined environment variables (API_UPSTREAM, AUTH_UPSTREAM) are substituted; nginx's own
-# $vars are kept.
+# Only defined environment variables (API_UPSTREAM, AUTH_UPSTREAM, REAL_IP_DIRECTIVES,
+# NGINX_LOCAL_RESOLVERS) are substituted; nginx's own $vars are kept.
+
+# The names are looked up again every few seconds, so copies are found as they come and go (#411).
+# max_fails=0: one slow request never takes a copy out of use for everyone.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+resolver_timeout 3s;
+upstream api {
+  zone api 64k;
+  server ${API_UPSTREAM} resolve max_fails=0;
+}
+upstream auth {
+  zone auth 64k;
+  server ${AUTH_UPSTREAM} resolve max_fails=0;
+}
 
 # An API path can carry a capability (the random key of an application draft): log API requests
 # without it. The API logs which route each request matched.
@@ -13,16 +26,30 @@ server {
   server_tokens off;
   client_max_body_size 10m;
 
+  # Behind load balancers named in TRUSTED_PROXIES, $remote_addr is the user's own address.
+  ${REAL_IP_DIRECTIVES}
+
+  # A copy that can't be reached: ask another at once. A request it may have begun is asked again
+  # only if repeating it is safe (nginx never repeats a POST), and never after 10 seconds, so a slow
+  # page isn't worked out twice.
+  proxy_connect_timeout 3s;
+  proxy_next_upstream error timeout;
+  proxy_next_upstream_timeout 10s;
+
   # Same-origin API: the SPA calls /api/*, forwarded to FastAPI with the prefix stripped.
   # No add_header here: API responses keep FastAPI's own (stricter) security headers. The SPA
   # headers live in `location /` only, because nginx would otherwise inherit server-level
   # add_header into this block and send duplicate, conflicting CSPs.
   location /api/ {
     access_log /var/log/nginx/access.log api_without_path;
-    proxy_pass ${API_UPSTREAM}/;
+    proxy_pass http://api/;
+    # A new connection each time: one kept open could be closed by a copy that is stopping just as
+    # a request is sent on it.
+    proxy_set_header Connection close;
     proxy_set_header Host $host;
-    # The address nginx saw, replacing anything the client sent: the API records it as the
-    # client IP of every audit event, so a forged X-Forwarded-For must never reach it.
+    # The user's address as nginx knows it (TRUSTED_PROXIES), replacing anything the client sent:
+    # the API records it as the client IP of every audit event, so a forged X-Forwarded-For must
+    # never reach it.
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Prefix /api;
@@ -34,7 +61,8 @@ server {
   # Sign-in (Keycloak) on the same origin, so the SPA needs no CORS and testers on the LAN
   # reach it through one address. Keycloak serves its own pages and headers.
   location /auth/ {
-    proxy_pass ${AUTH_UPSTREAM}/auth/;
+    proxy_pass http://auth/auth/;
+    proxy_set_header Connection close;
     proxy_set_header Host $http_host;
     # Likewise for Keycloak's sign-in events (KC_PROXY_HEADERS=xforwarded trusts this header).
     proxy_set_header X-Forwarded-For $remote_addr;

@@ -8,11 +8,14 @@ from datetime import date
 from pathlib import Path
 
 import httpx
+import psycopg
 import pytest
 from pydantic import PostgresDsn
+from sqlalchemy import text
 
 from app.core.config import Settings, get_settings
 from app.core.crypto import FieldCipher
+from app.db.session import get_engine
 from app.models.person import IdentifierType
 from app.services.identifiers import is_synthetic_ssn
 from app.services.person import identifier_context
@@ -133,3 +136,25 @@ def test_the_same_number_is_always_the_same_household(cast: copies.Cast) -> None
 
     assert person(5) == person(5) != person(6)
     assert copies.chosen([cast], 5) is cast
+
+
+def test_a_crowd_is_watched_for_connections_and_the_audit_log_s_lock() -> None:
+    watch = measure.Watch()
+    for seen in ((3, 0, 0.1), (9, 2, 0.1), (5, 1, 0.2)):
+        watch.saw(*seen)
+    assert watch.most == 9
+    assert watch.waiting == pytest.approx(0.4)
+
+
+@pytest.mark.db
+def test_the_watch_reads_the_database_and_so_does_the_chain_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    own = str(get_settings().owner_database_url)
+    monkeypatch.setattr(measure, "owner_dsn", lambda: own)
+    monkeypatch.setattr(measure, "connect", lambda: psycopg.connect(own))
+    with get_engine().connect() as held, measure.Watch() as watch:
+        held.execute(text("SELECT 1"))
+    assert watch.most >= 1, "a crowd is watched from its start, however short it is"
+    assert watch.waiting == 0
+    assert measure.chain_problems() == 0

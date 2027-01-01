@@ -56,13 +56,14 @@ make down
 Builds the **production** images and runs them as a production-like stack: nginx serving the built frontend and proxying `/api` to FastAPI, plus Postgres. It runs separately from the dev stack, so both can run at once. **Synthetic data only.**
 
 ```bash
-make deploy-local                      # build images, migrate, start, run 25 smoke checks
+make deploy-local                      # build images, migrate, start, run 26 smoke checks
 open http://localhost:8080             # the app as a tester sees it
 make e2e                               # drive it in real browsers, with a video of every test
 make demo                              # example SNAP decisions, with a link to each
 open http://localhost:8080/api/docs    # interactive API docs
 make deploy-local DEPLOY_BIND=0.0.0.0  # also reachable from other machines on your LAN
 make deploy-logs                       # follow API and web logs
+make k8s-local                         # the Kubernetes manifests on a throwaway local cluster (docs/architecture/scaling.md)
 make smoke                             # re-run the smoke checks
 make undeploy-local                    # stop (keeps data); make reset-local also deletes it
 ```

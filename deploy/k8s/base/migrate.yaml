@@ -1,0 +1,41 @@
+# Runs to its end before a new version starts (scripts/k8s-apply.sh). The version still running
+# works on the migrated database meanwhile: docs/architecture/scaling.md#migrations.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels: { app: migrate, rie-step: migrate }
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: { app: migrate }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: rie-api
+          command: ["sh", "-c", "alembic upgrade head && python -m app.db.roles && python -m app.facts sync && python -m app.params load"]
+          envFrom:
+            - configMapRef: { name: api }
+            - secretRef: { name: api }
+            # The schema owner's MIGRATION_DATABASE_URL, with its password. Only this job has it.
+            - secretRef: { name: migrate }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

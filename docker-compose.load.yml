@@ -44,16 +44,38 @@ services:
     build:
       context: ./api
       target: prod
-    cpus: 3
-    mem_limit: 5g
+    cpus: ${API_CPUS:-3}
+    mem_limit: ${API_MEMORY:-5g}
     environment:
       <<: *env
       ENVIRONMENT: staging
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      AUDIT_POOL_SIZE: ${AUDIT_POOL_SIZE:-5}
     command:
       ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
-       "--workers", "4"]
+       "--workers", "${API_PROCESSES:-4}"]
     depends_on:
       db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # In front of several copies, with web's own configuration (make load-test-copies).
+  balancer:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    environment:
+      API_UPSTREAM: api:8000
+      AUTH_UPSTREAM: nobody.invalid:8080
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+    volumes:
+      - ./frontend/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./frontend/nginx/16-trusted-proxies.envsh:/docker-entrypoint.d/16-trusted-proxies.envsh:ro
+    depends_on:
+      api:
         condition: service_healthy
 
   tool:

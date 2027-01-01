@@ -1,4 +1,4 @@
-.PHONY: help load-test load-test-clean tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
+.PHONY: help load-test load-test-copies load-test-clean k8s-local k8s-check k8s-down tmsis-layout tmsis-counties up down logs migrate test lint typecheck check fe-check preflight land queue queue-list synthetic golden snap-words manual review-packet \
 	build deploy-local smoke undeploy-local reset-local deploy-logs audit secrets-scan \
 	report report-test words oracle e2e e2e-dev e2e-check e2e-scan demo demo-dev deploy-env
 
@@ -148,7 +148,7 @@ deploy-env:
 deploy-local: build deploy-env  ## Build, migrate, start and smoke-test at http://localhost:8080
 	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait db
 	$(DEPLOY) run --rm migrate
-	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web
+	DEPLOY_PORT=$(DEPLOY_PORT) $(DEPLOY) up -d --wait api keycloak web edge
 	@# A realm imported before #288 keeps its old sign-in theme (import skips existing realms).
 	@# Cosmetic, so a failure warns instead of stopping the deploy.
 	$(DEPLOY) exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/auth --realm master --user admin --password "$$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null && /opt/keycloak/bin/kcadm.sh update realms/ri-eligibility -s loginTheme=ri-eligibility' \
@@ -167,6 +167,15 @@ demo:      deploy-env ## Example SNAP decisions in DEMO MODE on deploy-local, wi
 
 smoke:     deploy-env ## Smoke-test the running local deployment
 	$(SMOKE)
+
+k8s-local: build deploy-env ## The Kubernetes manifests on a throwaway local cluster, at http://localhost:8090
+	scripts/k8s-local.sh up $(IMAGE_TAG)
+
+k8s-check: ## Smoke checks there, and copies stopped, added and replaced while users go on working
+	scripts/k8s-local.sh check
+
+k8s-down:  ## Delete that cluster
+	scripts/k8s-local.sh down
 
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright/python:v1.55.0-noble
 DEV_TEST_PASSWORD := synthetic-dev-only-password  # gitleaks:allow (dev-only)
@@ -196,7 +205,7 @@ e2e-check: ## Types and formatting of the browser tests (starts no browser)
 	$(E2E_RUN) sh -c "npm ci --no-audit --no-fund --silent && npm run check"
 
 deploy-logs: deploy-env ## Follow logs of the local deployment
-	$(DEPLOY) logs -f api keycloak web
+	$(DEPLOY) logs -f api keycloak web edge
 
 undeploy-local: deploy-env ## Stop the local deployment (keeps its database)
 	$(DEPLOY) down
@@ -209,8 +218,15 @@ load-test: ## Fill a throwaway database with CASES synthetic households and meas
 	$(LOAD) run --rm tool examples
 	$(LOAD) run --rm tool empty
 	$(LOAD) run --rm tool copy 0 $(CASES) --audited $(AUDITED)
-	$(LOAD) up -d api
+	$(LOAD) up -d --wait --scale api=1 api
 	$(LOAD) run --rm --use-aliases tool measure
+
+load-test-copies: ## Then: the same work with 1, 2 and 4 copies of the API on that database
+	for n in 1 2 4; do \
+		API_PROCESSES=1 API_CPUS=1 API_MEMORY=2g DB_POOL_SIZE=4 DB_MAX_OVERFLOW=3 AUDIT_POOL_SIZE=2 \
+			$(LOAD) up -d --wait --scale api=$$n api balancer && \
+		$(LOAD) run --rm --use-aliases tool measure --crowds-only --copies $$n --url http://balancer:8080/api || exit 1; \
+	done
 
 load-test-clean: ## Remove the load test's containers and database
 	$(LOAD) down -v

@@ -1,0 +1,24 @@
+# What every deployment has in common (docs/architecture/scaling.md, ADR 0004). An overlay adds
+# the image tags, the settings and secrets, and how web is reached; ../local is an example.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ri-eligibility
+resources:
+  - namespace.yaml
+  - migrate.yaml
+  - api.yaml
+  - web.yaml
+  - network-policies.yaml
+configMapGenerator:
+  # For each API process: 4 + 3 connections for requests, 2 for the audit log and 1 for /readyz.
+  # 10 in all: scripts/report/test_k8s.py checks that the most copies fit PostgreSQL's limit.
+  - name: api
+    literals:
+      - ENVIRONMENT=production
+      - DB_POOL_SIZE=4
+      - DB_MAX_OVERFLOW=3
+      - AUDIT_POOL_SIZE=2
+  - name: web
+    literals:
+      - API_UPSTREAM=api.ri-eligibility.svc.cluster.local:8000
+      - TRUSTED_PROXIES=

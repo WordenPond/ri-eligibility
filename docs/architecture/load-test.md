@@ -11,6 +11,7 @@ Code: `api/loadtest/`, `docker-compose.load.yml`. Synthetic data only.
 ```sh
 make load-test                 # about 32,000 applications, some ten minutes
 make load-test CASES=280000    # about 300,000: 25 GB of disk and three hours, most of it loading
+make load-test-copies          # then: 1, 2 and 4 copies of the API on that database
 make load-test-clean           # remove its containers and its database
 ```
 
@@ -81,6 +82,24 @@ No request failed, but for one decision refused with a 409 (29,400, 32 workers a
 didn't keep the reason then. It does now, and in a later run with 32 workers (2,700 applications,
 2026-12-29) both refusals among 5,924 requests were `already_being_decided`: two workers had
 picked the same case at the same moment, and only one may decide it.
+
+### Several copies of the API, 2026-12-29: the gain isn't known yet
+
+`make load-test-copies` gives 1, 2 and 4 copies (one process and one processor each, behind nginx)
+the same work on the same database ([scaling.md](scaling.md)). It was run with 5,360 applications on
+a virtual machine that was some twenty times slower that day than for the figures above: the code
+of #398 answered 1.5 to 1.7 requests a second there with 8 workers, and every number of copies about 2. **So the run
+doesn't show what more copies gain, nor where the database or the audit log becomes the limit.** Run it again on a
+machine that isn't the limit itself. What it does show, with 32 workers:
+
+| Copies | Most connections (limit) | Time all connections waited for the audit log's lock, in about 30 s | Failed requests | Audit log's chain |
+|---|---|---|---|---|
+| 1 | 9 (10) | 0 s | 0 | whole |
+| 2 | 19 (20) | 2.6 s | 0 | whole |
+| 4 | 38 (40) | 20.7 s | 0 | whole |
+
+Copies take turns at the audit log, so the wait grows with their number. Within one copy, events
+share a transaction instead.
 
 ### Fixed
 

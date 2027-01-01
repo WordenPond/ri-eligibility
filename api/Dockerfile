@@ -1,7 +1,8 @@
 FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
-RUN groupadd --system app && useradd --system --gid app --home /app app
+# A fixed number: Kubernetes can tell that a numbered user is not root.
+RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --home /app --no-create-home app
 
 COPY requirements.lock ./
 RUN pip install -r requirements.lock
@@ -22,4 +23,5 @@ COPY alembic ./alembic
 COPY alembic.ini ./
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# When told to stop, take no new requests and give those under way as long as nginx waits for them.
+CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--timeout-graceful-shutdown", "60"]

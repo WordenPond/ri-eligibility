@@ -1,0 +1,81 @@
+# Synthetic test users, as in docker-compose.deploy.yml. A real deployment uses the State's IdP.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels: { app: keycloak }
+spec:
+  selector:
+    matchLabels: { app: keycloak }
+  strategy: { type: Recreate }
+  template:
+    metadata:
+      labels: { app: keycloak }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.2
+          args: [start-dev, --import-realm]
+          env:
+            - { name: KC_HTTP_RELATIVE_PATH, value: /auth }
+            - { name: KC_HOSTNAME, value: "http://localhost:8090/auth" }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: RIE_WEB_URL, value: "http://localhost:8090" }
+          envFrom:
+            - secretRef: { name: keycloak }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: health, containerPort: 9000 }
+          readinessProbe:
+            httpGet: { path: /auth/health/ready, port: health }
+            periodSeconds: 5
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import }
+            - { name: theme, mountPath: /opt/keycloak/themes/ri-eligibility/login }
+      volumes:
+        - name: realm
+          configMap: { name: realm }
+        - name: theme
+          configMap:
+            name: theme
+            items:
+              - { key: theme.properties, path: theme.properties }
+              - { key: ri-eligibility.css, path: resources/css/ri-eligibility.css }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels: { app: keycloak }
+spec:
+  selector: { app: keycloak }
+  ports:
+    - { port: 8080, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: who-reaches-the-sign-in-service
+spec:
+  podSelector:
+    matchLabels: { app: keycloak }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [api, web] }
+      ports:
+        - { port: http }
