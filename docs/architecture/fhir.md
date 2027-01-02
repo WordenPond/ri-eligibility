@@ -9,9 +9,9 @@ python -m app.interop fhir PERSON YYYY-MM-DD FILE     # their record on that day
 python -m app.interop fhir-access PERSON FILE         # who used it, and why
 ```
 
-Code is in `api/app/interop/fhir/`: `resources.py` turns each record into a resource and reads no
-database; `bundle.py` gathers one person's records and says what may be in a bundle;
-`definitions.py` checks the result.
+`api/app/interop/record.py` gathers one person's records and says what may be in one, for this and
+for [NIEM](niem.md). In `api/app/interop/fhir/`, `resources.py` turns each record into a resource
+and reads no database, `bundle.py` puts them together, and `definitions.py` checks the result.
 
 **Test bundles only.** The command refuses to run in production, and refuses anyone with a Social
 Security number that isn't synthetic. Each bundle carries HL7's own mark for test data (`HTEST`).

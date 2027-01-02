@@ -586,7 +586,10 @@ Store parameters (FPL tables, SUA, standard deductions, CSRA limits) in a versio
 what each record becomes, in [fhir.md](../architecture/fhir.md). In NIEM 6.0 (`niem-model`
 6.0-ps02): `nc:PersonAssociation`, `nc:PersonSSNIdentification`, `nc:PersonResidenceAssociation`,
 `hs:ParentChildAssociation` and `hs:Eligibility` exist; there is no `nc:PersonDisabilityType`, no
-household type in `hs:`, and no consent element in either namespace.
+household type in `hs:`, and no consent element in either namespace. The NIEM column is code too,
+in [niem.md](../architecture/niem.md), and differs from the table where the model does: coverage is
+`hs:SocialServiceProgram` (`hs:Eligibility` says only which programs someone may be considered
+for), other coverage is `hs:HealthInsurance`, and the source of a record is `nc:Metadata`.
 
 **Recommendation:**
 - Expose a read-only **FHIR R4 façade** for Patient, RelatedPerson, Coverage, Group and Consent. Use it for MCOs, HIE (CurrentCare in RI **[unverified relevance]**) and CMS interoperability rules.

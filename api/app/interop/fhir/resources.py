@@ -13,16 +13,16 @@ from typing import Any, cast
 from sqlalchemy.dialects.postgresql import Range
 
 from app.core.audit import AuditAction, Outcome, Purpose
-from app.db.temporal import EvidenceBase, EvidenceSource
+from app.db.temporal import EvidenceBase
 from app.facts.types import AuthorizedRepresentativeV1
 from app.interop.fhir.definitions import display
+from app.interop.record import PROGRAM, SOURCE, allowed, words
 from app.models.audit import AuditEvent
 from app.models.determinations import EligibilitySegment
 from app.models.household import Address, RelationshipType, Residence, ResidenceType
 from app.models.person import NameUse, PersonDemographic, PersonName, SexAtBirth
 from app.models.status import CoverageType, MedicareEntitlement, MedicarePart, OtherCoverage
 from app.notices.snap import RHODE_ISLAND
-from app.rules import Program
 
 type Resource = dict[str, Any]
 
@@ -81,18 +81,6 @@ ACTS_AS = {
     "power_of_attorney": (ROLE, "POWATT"),
     "other_legal_authority": (f"{HL7}v3-RoleClass", "AGNT"),
 }
-MAY = {
-    "sign_application": "sign an application",
-    "renewals": "complete and submit a renewal form",
-    "notices": "receive copies of notices and other communications",
-    "all_matters": "act in all other matters with the agency",
-}
-
-PROGRAM = {
-    Program.MAGI_MEDICAID: "Medicaid",
-    Program.NON_MAGI_MEDICAID: "Medicaid",
-    Program.MSP: "Medicare Savings Program",
-}
 C = CoverageType
 # None: said in words only, since no code covers it.
 OTHER_COVERAGE = {
@@ -109,27 +97,6 @@ OTHER_COVERAGE = {
     C.LONG_TERM_CARE: "LTC",
     C.DENTAL_VISION_ONLY: None,
     C.OTHER: None,
-}
-
-S = EvidenceSource
-# Who said it. IRS data never reaches the public tables, so it is never here.
-SOURCE = {
-    S.SELF_ATTESTED: "The person, or whoever applied for them",
-    S.CASEWORKER: "An eligibility worker",
-    S.DOCUMENT: "A document",
-    S.COLLATERAL_CONTACT: "Someone who knows the household",
-    S.FDSH_SSA: "Social Security Administration, through the Federal Data Services Hub",
-    S.FDSH_VLP: "Department of Homeland Security, through the Federal Data Services Hub",
-    S.WORK_NUMBER: "The Work Number",
-    S.SWICA: "State wage data",
-    S.SSA_SVES: "Social Security Administration",
-    S.UI_AGENCY: "The unemployment insurance agency",
-    S.TANF_AGENCY: "The TANF agency",
-    S.SSA_LIS_LEAD: "Social Security Administration, an Extra Help application",
-    S.CMS_MMA: "Centers for Medicare & Medicaid Services",
-    S.NAC: "The National Accuracy Clearinghouse",
-    S.AVS: "The asset verification system",
-    S.SYNTHETIC: "Synthetic data",
 }
 
 A = AuditAction
@@ -179,10 +146,6 @@ def concept(system: str, code: str | None, text: str | None = None) -> dict[str,
 
 def coded(system: str, code: str) -> dict[str, Any]:
     return {"system": system, "code": code, "display": display(system, code)}
-
-
-def words(value: str) -> str:
-    return value.replace("_", " ")
 
 
 def period(held: Range[date]) -> dict[str, Any]:
@@ -460,7 +423,7 @@ def consent(
                     "reference": reference("RelatedPerson", lineage),
                 }
             ],
-            action=[{"text": text} for name, text in MAY.items() if getattr(value, name)],
+            action=[{"text": text} for text in allowed(value)],
         ),
     )
 
