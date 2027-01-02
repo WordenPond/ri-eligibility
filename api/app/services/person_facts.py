@@ -83,6 +83,10 @@ class PersonFacts:
             raise PersonFactRefusedError(
                 [("dates_out_of_order", ("valid_to",), "ends after it starts")]
             )
+        if code == "race_ethnicity" and clean["asked_by"] is None:
+            raise PersonFactRefusedError(
+                [("who_asked", ("attributes", "asked_by"), "Say which program asked")]
+            )
         said = Provenance(source=source, reported_on=today)
         if code in ONE_AT_A_TIME:
             for found in self.facts.as_of(person_id, code, valid_from):

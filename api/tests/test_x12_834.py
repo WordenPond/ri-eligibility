@@ -258,7 +258,11 @@ def test_the_rite_care_roster_lists_every_member_with_their_capitation_code(
     api.post(
         f"/v1/people/{who['dad']}/facts/race_ethnicity",
         json={
-            "attributes": {"race": ["black"], "ethnicity": ["puerto_rican"]},
+            "attributes": {
+                "race": ["black"],
+                "ethnicity": ["puerto_rican"],
+                "asked_by": ["medicaid"],
+            },
             "valid_from": "2026-11-01",
             "source": "self_attested",
         },
@@ -267,7 +271,11 @@ def test_the_rite_care_roster_lists_every_member_with_their_capitation_code(
     declined = api.post(
         f"/v1/people/{who['mom']}/facts/race_ethnicity",
         json={
-            "attributes": {"race": ["declined"], "ethnicity": ["declined"]},
+            "attributes": {
+                "race": ["declined"],
+                "ethnicity": ["declined"],
+                "asked_by": ["medicaid"],
+            },
             "valid_from": "2026-11-01",
             "source": "self_attested",
         },

@@ -29,6 +29,7 @@ and named by id elsewhere.
 | On record | NIEM 6.0 | Notes |
 |---|---|---|
 | Person, name, sex, birth date, death | `nc:PersonType` | As `rie:RecordSubjectPerson`. The legal name has category code `Legal`; the preferred name says so in words, since NIEM has no code for it |
+| Race and ethnicity | `nc:PersonRaceText`, `nc:PersonEthnicityText` | Only an answer Medicaid asked for, each in words. Choosing not to say is no race, so it is left out. Where it came from is the person's own `nc:Metadata` |
 | MSIS number, Medicare number | `nc:PersonOtherIdentification` | With what kind it is and who gave it. `nc:PersonStateIdentification` is a state ID card, which this isn't |
 | Home, temporary residence | `nc:PersonResidenceAssociation` | With its own dates |
 | Mailing address, telephone | `nc:PersonContactInformation` | A mailing address is a way to reach someone, not where they live |
@@ -45,9 +46,7 @@ Every date range includes its last day and ours end on the day after it, so ever
 earlier. That is so for `hs:ProgramEligibleEndDate` too, which NIEM defines as the day someone
 "lost eligibility": here it is the last day covered.
 
-**Not in a message:** the audit log, which NIEM has no place for (it is in FHIR), and race and
-ethnicity, which NIEM does have (`nc:PersonRaceText`, `nc:PersonEthnicityText`). What is on record
-doesn't say whether SNAP or Medicaid asked, and what SNAP asked may not be sent (7 CFR 272.1(c)).
+**Not in a message:** the audit log, which NIEM has no place for (it is in FHIR).
 
 ## How it is checked
 

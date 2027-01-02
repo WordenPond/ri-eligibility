@@ -732,11 +732,26 @@
      "type": "string",
      "pattern": "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
+    "nc:Metadata": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/nc:MetadataType"
+     }
+    },
     "nc:PersonBirthDate": {
      "$ref": "#/$defs/nc:DateType"
     },
     "nc:PersonDeathDate": {
      "$ref": "#/$defs/nc:DateType"
+    },
+    "nc:PersonEthnicityText": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "pattern": "\\S"
+     }
     },
     "nc:PersonName": {
      "type": "array",
@@ -750,6 +765,14 @@
      "minItems": 1,
      "items": {
       "$ref": "#/$defs/nc:IdentificationType"
+     }
+    },
+    "nc:PersonRaceText": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "pattern": "\\S"
      }
     },
     "nc:PersonSexText": {

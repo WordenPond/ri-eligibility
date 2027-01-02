@@ -4,8 +4,8 @@ a resource keeps to it before it is written.
 It covers what the mapping writes: which elements exist, how often each may occur, its type and
 format, the codes of a required binding and of every code system the mapping names, which kinds of
 resource a reference may name, and the rules FHIR states only in words for these resources. An
-extension, or an element whose content is defined as another element's, is refused, since the
-mapping writes none.
+element whose content is defined as another element's is refused, since the mapping writes none,
+and so is every extension but US Core's race and ethnicity of a patient.
 """
 
 import json
@@ -30,6 +30,12 @@ def display(system: str, code: str) -> str:
     return found
 
 
+def us_core_display(url: str, part: str, system: str, code: str) -> str:
+    """The same, for a code US Core's extension ``url`` takes in this ``part``."""
+    found: str = definitions()["us_core"][url][part][system][code]
+    return found
+
+
 def problems(resource: dict[str, Any]) -> list[str]:
     """What FHIR R4 doesn't allow in a resource and the resources in it: the path of each element
     and what is wrong, never its value. Empty when it is valid."""
@@ -43,8 +49,49 @@ def _resource(resource: dict[str, Any], where: str) -> Iterator[str]:
         yield f"{where}: not a resource the mapping writes"
         return
     said = {name: value for name, value in resource.items() if name != "resourceType"}
+    if kind == "Patient" and "extension" in said:
+        yield from _us_core(said.pop("extension"), f"{where}.extension")
     yield from _elements(said, kind, "", where)
     yield from _rules(kind, resource, where)
+
+
+def _us_core(extensions: Any, where: str) -> Iterator[str]:
+    """US Core 6.1.0's race and ethnicity extensions: each once, with its categories, any number
+    of detailed codes and one text."""
+    known = definitions()["us_core"]
+    seen = set()
+    if not isinstance(extensions, list) or not extensions:
+        yield f"{where}: a list expected"
+        return
+    for extension in extensions:
+        url = extension.get("url") if isinstance(extension, dict) else None
+        if url not in known or url in seen or extension.keys() != {"url", "extension"}:
+            yield f"{where}: not US Core's race or ethnicity, once"
+            continue
+        seen.add(url)
+        parts: dict[str, int] = {"ombCategory": 0, "detailed": 0, "text": 0}
+        for part in extension["extension"]:
+            name = part.get("url")
+            if name not in parts:
+                yield f"{where}: no such part"
+                continue
+            parts[name] += 1
+            if name == "text":
+                if part.keys() != {"url", "valueString"}:
+                    yield f"{where}.text: a string expected"
+                else:
+                    yield from _primitive(part["valueString"], "string", {}, f"{where}.text")
+                continue
+            coding = part.get("valueCoding", {})
+            codes = known[url][name].get(coding.get("system"), {})
+            if part.keys() != {"url", "valueCoding"} or coding.get("code") not in codes:
+                yield f"{where}.{name}: not a code of its required list"
+            elif coding.get("display") != codes[coding["code"]]:
+                yield f"{where}.{name}: not its system's display"
+        if parts["ombCategory"] > known[url]["at_most"]:
+            yield f"{where}: too many categories"
+        if parts["text"] != 1:
+            yield f"{where}: one text expected"
 
 
 def _elements(said: dict[str, Any], kind: str, prefix: str, where: str) -> Iterator[str]:

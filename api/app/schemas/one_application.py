@@ -295,6 +295,15 @@ class OneApplicationIn(ApplicationIn):
             parts += [self._ssi(kind, couple) for couple in self._couples(kind)]
         return parts
 
+    def asked_by(self, ref: str) -> list[str]:
+        """Which programs the form asked this person for, for an answer only some may pass on (7
+        CFR 272.1(c)(1)): SNAP, whose household is everyone on it, and Medicaid when they are on
+        one of its applications, or when nothing else was applied for."""
+        medicaid = self.snap is None or any(
+            ref in part.people for part in self.parts if part.kind != "snap"
+        )
+        return [*(["medicaid"] if medicaid else []), *(["snap"] if self.snap is not None else [])]
+
     def _first_applying(self, kind: MedicaidKind, among: Iterable[str]) -> str:
         """The applicant if they apply, or else the first person listed who does."""
         people = self._by_ref()

@@ -3630,6 +3630,7 @@
           "kind": "Tipo de número"
         },
         "race_ethnicity": {
+          "asked_by": "Qué programa preguntó:",
           "ethnicity": "Origen hispano, latino o español:",
           "ethnicity_other": "Qué origen:",
           "race": "Raza:",
@@ -3683,7 +3684,8 @@
         "forbidden": "No tiene permiso para anotar esto.",
         "error": "No se pudo anotar. Inténtelo otra vez.",
         "medicare_number_invalid": "Ese no es un número de Medicare. Tiene 11 letras y números, como en la tarjeta roja, blanca y azul.",
-        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor."
+        "medicare_number_in_use": "Ese número de Medicare está anotado para otra persona. Revíselo o consulte a un supervisor.",
+        "who_asked": "Indique qué programa preguntó sobre la raza y el origen étnico."
       },
       "values": {
         "plan_type": {
@@ -3769,6 +3771,10 @@
           "intellectual_disability": "Discapacidad intelectual",
           "serious_mental_illness": "Enfermedad mental grave y persistente",
           "other": "Otra discapacidad"
+        },
+        "asked_by": {
+          "medicaid": "Medicaid o un Programa de Ahorros de Medicare",
+          "snap": "SNAP"
         }
       },
       "sexAtBirth": {

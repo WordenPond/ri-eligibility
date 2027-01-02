@@ -144,6 +144,13 @@ const FIELDS: Record<FactCode, Field[]> = {
   ],
   race_ethnicity: [
     {
+      name: 'asked_by',
+      kind: 'many',
+      values: ['medicaid', 'snap'],
+      words: 'person.tmsis.values.asked_by',
+      required: true,
+    },
+    {
       name: 'ethnicity',
       kind: 'many',
       values: ETHNICITIES,
@@ -273,6 +280,7 @@ const PROBLEMS = [
   'dates_out_of_order',
   'ends_with_its_end',
   'why_it_ended',
+  'who_asked',
   'address_invalid',
 ];
 
@@ -738,7 +746,8 @@ function FactForm({
     const attributes = toAttributes(fields, typed);
     const asked = fields.filter((f) => !f.when || f.when(attributes)).map((f) => f.name);
     const sent = Object.fromEntries(Object.entries(attributes).filter(([k]) => asked.includes(k)));
-    if (!complete(fields, typed) || !from || !source || Object.keys(sent).length === 0) {
+    const said = Object.keys(sent).filter((name) => name !== 'asked_by'); // who asked is no answer
+    if (!complete(fields, typed) || !from || !source || said.length === 0) {
       setProblems(['incomplete']);
       return;
     }

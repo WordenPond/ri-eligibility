@@ -45,10 +45,13 @@ KEPT: dict[str, dict[str, str]] = {
         "nc:PersonBirthDate": "?",
         "nc:PersonContactInformation": "*",
         "nc:PersonDeathDate": "?",
+        "nc:PersonEthnicityText": "*",
         "nc:PersonName": "*",
         "nc:PersonOtherIdentification": "*",
+        "nc:PersonRaceText": "*",
         "nc:PersonSexText": "?",
         "hs:HealthInsurance": "*",
+        "nc:Metadata": "*",
     },
     "hs:ChildType": {"@id": "1"},
     "nc:PersonNameType": {

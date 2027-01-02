@@ -89,12 +89,14 @@ class PersonBundle:
                 record.homes,
                 [current_attributes(p) for p in record.phones],
                 record.died,
+                current_attributes(record.race_ethnicity) if record.race_ethnicity else {},
             ),
             *record.names,
             record.born,
             *(row for pair in record.homes for row in pair),
             *record.phones,
             *record.deaths,
+            *([record.race_ethnicity] if record.race_ethnicity else []),
         )
 
     def _relative(self, me: uuid.UUID, other: Relative) -> None:

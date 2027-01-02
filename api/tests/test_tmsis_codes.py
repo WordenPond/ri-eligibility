@@ -191,6 +191,10 @@ def test_what_the_fact_types_refuse() -> None:
         "money_follows_the_person",
         mfp | {"ended_reason": "reinstitutionalized", "reinstitutionalized_reason": "requested"},
     )
+    # A version 2 answer still reads, and says of itself that nobody knows who asked.
+    assert "asked_by" not in REGISTRY.current("race_ethnicity", 2, {"race": ["white"]})
+    _, clean = REGISTRY.validate("race_ethnicity", {"race": ["white"]})
+    assert clean["asked_by"] is None
     REGISTRY.validate("race_ethnicity", {"race": ["other_asian"], "race_other": "Hmong"})
     with pytest.raises(ValidationError):
         enrollment.PhoneV1(number="4015550123", kind="pager")  # type: ignore[arg-type]

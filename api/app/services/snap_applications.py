@@ -332,9 +332,8 @@ class SnapApplicationService:
             if person.receives_ri_works is not None:
                 record(who, "ri_works_coverage", {"covered": person.receives_ri_works})
             own = person.race_ethnicity
-            record(
-                who, "race_ethnicity", own.model_dump(mode="json", exclude_none=True) if own else {}
-            )
+            if own and (given_own := own.model_dump(mode="json", exclude_none=True)):
+                record(who, "race_ethnicity", given_own | {"asked_by": ["snap"]})
         if (household := body.household) is None:
             return
         applicant = ids[body.applicant]
@@ -500,7 +499,7 @@ class SnapApplicationService:
             out: dict[str, Any] = {
                 "ssn_status": said.get("ssn_status", {}).get("status"),
                 "receives_ri_works": said.get("ri_works_coverage", {}).get("covered"),
-                "race_ethnicity": said.get("race_ethnicity"),
+                "race_ethnicity": own_answer(said.get("race_ethnicity")),
             }
             for part in ("student", "work"):
                 if given := said.get(PERSON_FACTS[part]):
@@ -659,6 +658,12 @@ class SnapApplicationService:
             )
             for o in owned
         ]
+
+
+def own_answer(said: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Race and ethnicity as the form takes them. Who asked is recorded with the answer, and is
+    nothing the household said."""
+    return said and {name: value for name, value in said.items() if name != "asked_by"}
 
 
 def as_said(row: Relationship, refs: dict[uuid.UUID, str]) -> RelationshipItem | None:

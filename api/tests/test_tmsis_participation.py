@@ -106,6 +106,7 @@ def test_everything_a_worker_records_is_reported(
         "race_ethnicity",
         {
             "ethnicity": ["puerto_rican"],
+            "asked_by": ["medicaid"],
             "race": ["black", "other"],
             "race_other": "Taino",
             "american_indian_alaska_native_definition": False,
@@ -375,7 +376,13 @@ def test_someone_who_chose_not_to_say_is_reported_as_unspecified(
 ) -> None:
     """Kept apart from nobody having asked, though CMS's file has one code for both."""
     dad = family(api, worker, db_session)["dad"]
-    recorded(api, worker, dad, "race_ethnicity", {"race": ["declined"], "ethnicity": ["declined"]})
+    recorded(
+        api,
+        worker,
+        dad,
+        "race_ethnicity",
+        {"race": ["declined"], "ethnicity": ["declined"], "asked_by": ["medicaid"]},
+    )
     run = made(db_session)
     his = numbers(db_session)[dad]
     [ethnicity] = of(records(run.lines, "ELG00015"), his)
@@ -387,9 +394,18 @@ def test_a_new_answer_replaces_the_one_before_it(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:
     dad = family(api, worker, db_session)["dad"]
-    recorded(api, worker, dad, "race_ethnicity", {"race": ["white"]})
-    recorded(api, worker, dad, "race_ethnicity", {"race": ["asian_indian"]})
-    fact(api, worker, dad, "race_ethnicity", {"race": ["chinese"]}, valid_from="2026-11-10")
+    recorded(api, worker, dad, "race_ethnicity", {"race": ["white"], "asked_by": ["medicaid"]})
+    recorded(
+        api, worker, dad, "race_ethnicity", {"race": ["asian_indian"], "asked_by": ["medicaid"]}
+    )
+    fact(
+        api,
+        worker,
+        dad,
+        "race_ethnicity",
+        {"race": ["chinese"], "asked_by": ["snap"]},
+        valid_from="2026-11-10",
+    )
     listed = api.get(f"/v1/people/{dad}/facts/race_ethnicity", headers=worker).json()["facts"]
     # The second, given the same day, took the first one's place; the third followed it.
     assert [(f["attributes"]["race"], f["valid_to"]) for f in listed] == [
@@ -570,7 +586,11 @@ def test_the_application_asks_the_voluntary_questions_and_records_only_answers(
     one.file(api, headers, body)
     said = {code: value for (_, code), value in one.facts(db_session).items()}
     assert said["phone"] == {"number": PHONE, "kind": "cell"}
-    assert said["race_ethnicity"] == {"ethnicity": ["not_hispanic"], "race": ["korean"]}
+    assert said["race_ethnicity"] == {
+        "ethnicity": ["not_hispanic"],
+        "race": ["korean"],
+        "asked_by": ["snap"],  # the one program applied for
+    }
     assert said["functional_disability"] == {"errands": True, "hearing": False}
     # Nothing said is nothing recorded, not a "no".
     db_session.rollback()
@@ -583,6 +603,23 @@ def test_the_application_asks_the_voluntary_questions_and_records_only_answers(
     codes = [code for _, code in one.facts(db_session)]
     assert len(one.facts(db_session)) >= before
     assert codes.count("race_ethnicity") == 1 and codes.count("functional_disability") == 1
+
+
+def test_which_program_asked_has_to_be_said(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    dad = family(api, worker, db_session)["dad"]
+    for said, kind in (
+        ({"race": ["white"]}, "who_asked"),
+        ({"asked_by": ["snap"]}, "invalid"),
+        ({"race": ["white"], "asked_by": ["snap", "snap"]}, "invalid"),
+        ({"race": ["white"], "asked_by": []}, "invalid"),
+    ):
+        refused = fact(api, worker, dad, "race_ethnicity", said)
+        assert refused.status_code == 422
+        assert [d["type"] for d in refused.json()["detail"]] == [kind]
+    for answer in ({"race": ["white"]}, {"american_indian_alaska_native_definition": False}):
+        recorded(api, worker, dad, "race_ethnicity", answer | {"asked_by": ["snap"]})
 
 
 def test_a_death_on_record_is_reported_once_and_a_retracted_one_never(

@@ -72,6 +72,7 @@ them off ([instructions](review/README.md)).
 | 2026-12-23 | Only supervisors run reports | [ADR 0012](adr/0012-reporting-package.md) |
 | 2026-12-23 | T-MSIS leaves out, and counts, pregnant people above 190% of poverty, long-term care by spend-down, and Medicare without a number on record | [tmsis.md](architecture/tmsis.md) |
 | 2026-12-23 | T-MSIS codes: special income at home is group 39, a nursing facility is skilled care, and race or ethnicity nobody gave is "unspecified" from the first day | [tmsis.md](architecture/tmsis.md), `api/app/tmsis/coding.py`, `api/app/tmsis/participation.py` |
+| 2026-12-29 | Record which program asked for race and ethnicity, so that Medicaid's answers can be sent in FHIR and NIEM files and SNAP's are not (#49) | [fact-types.md](architecture/fact-types.md), [snap-application.md](architecture/snap-application.md), [fhir.md](architecture/fhir.md) |
 | 2026-12-24 | 834 files: age is counted on the first day of the month, and no reason is given for adds and deletes until the State's codes are known (#51) | `api/app/x12/enrollment.py`, `api/params/x12_834/` |
 
 ### The project
@@ -105,6 +106,9 @@ Only a person can close these. When one is decided, add it above and take it off
 
 **For the project owner**
 - **Who hosts the system** (#10).
+- **SNAP's race and ethnicity answers in T-MSIS and 834 files:** both send whatever answer is on
+  record, whoever asked. 7 CFR 272.1(c)(1)(i) lets those who administer other Federal assistance
+  programs have it; does that cover CMS, and a managed care plan?
 
 **For FNS or the State**
 - Medically needy children, pregnant people and parents (#227): is their income counted by the 1996 AFDC

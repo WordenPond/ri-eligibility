@@ -283,6 +283,33 @@ def test_a_fathers_record(
 
 
 @db
+def test_race_and_ethnicity_are_sent_in_words_when_medicaid_asked(
+    api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
+) -> None:
+    dad = family(api, worker, db_session)["dad"]
+
+    def subject(**said: Any) -> tuple[Any, Any]:
+        body = {"attributes": said, "valid_from": "2026-11-01", "source": "self_attested"}
+        done = api.post(f"/v1/people/{dad}/facts/race_ethnicity", json=body, headers=worker)
+        assert done.status_code == 201, done.text
+        run = written(db_session, dad)
+        return record_of(run)["rie:RecordSubjectPerson"], run.left_out
+
+    answers = {"race": ["samoan", "other"], "race_other": "Taino", "ethnicity": ["puerto_rican"]}
+    said, left_out = subject(**answers, asked_by=["medicaid"])
+    assert said["nc:PersonRaceText"] == ["Samoan", "Another race", "Taino"]
+    assert said["nc:PersonEthnicityText"] == ["Puerto Rican"]
+    [source] = said["nc:Metadata"]
+    assert source["nc:DescriptionText"] == "race ethnicity" and not left_out
+    # Declining to say is no race, and NIEM has no place to say it.
+    said, left_out = subject(race=["declined"], asked_by=["medicaid"])
+    assert "nc:PersonRaceText" not in said and not left_out
+    said, left_out = subject(**answers, asked_by=["snap"])
+    assert said.keys().isdisjoint({"nc:PersonRaceText", "nc:PersonEthnicityText", "nc:Metadata"})
+    assert left_out == {"not_asked_by_medicaid": 1}
+
+
+@db
 def test_every_object_named_is_described_or_only_on_the_application(
     api: TestClient, worker: dict[str, str], reviewed: None, db_session: Session
 ) -> None:

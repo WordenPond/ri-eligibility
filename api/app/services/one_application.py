@@ -211,6 +211,8 @@ class OneApplicationService:
         for code, answer in voluntary:
             given = answer.model_dump(mode="json", exclude_none=True) if answer else {}
             if given:  # a question left unanswered is no answer
+                if code == "race_ethnicity":
+                    given["asked_by"] = body.asked_by(person.ref)
                 self.answers.record(who, code, given, said, on)
         return who
 

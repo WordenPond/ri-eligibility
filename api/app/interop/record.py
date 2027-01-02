@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -67,6 +68,7 @@ REASONS = {
     "no_relationship_code": "someone who is neither family nor has charge of the person",
     "no_name": "a relative with no legal name on record",
     "snap_representative": "a representative for SNAP only",
+    "not_asked_by_medicaid": "race and ethnicity that Medicaid isn't on record as having asked for",
 }
 
 S = EvidenceSource
@@ -96,6 +98,32 @@ MAY = {
     "all_matters": "act in all other matters with the agency",
 }
 
+# The answers in the words of the HHS standards they are asked in (42 U.S.C. 300kk).
+ETHNICITY = {
+    "not_hispanic": "Not of Hispanic, Latino/a, or Spanish origin",
+    "mexican": "Mexican, Mexican American, Chicano/a",
+    "puerto_rican": "Puerto Rican",
+    "cuban": "Cuban",
+    "other_hispanic": "Another Hispanic, Latino/a or Spanish origin",
+}
+RACE = {
+    "white": "White",
+    "black": "Black or African American",
+    "american_indian_alaska_native": "American Indian or Alaska Native",
+    "asian_indian": "Asian Indian",
+    "chinese": "Chinese",
+    "filipino": "Filipino",
+    "japanese": "Japanese",
+    "korean": "Korean",
+    "vietnamese": "Vietnamese",
+    "other_asian": "Other Asian",
+    "native_hawaiian": "Native Hawaiian",
+    "guamanian_chamorro": "Guamanian or Chamorro",
+    "samoan": "Samoan",
+    "other_pacific_islander": "Other Pacific Islander",
+    "other": "Another race",
+}
+
 
 class ExchangeRefusedError(Exception):
     """Nothing is written. Says which rule, never a value."""
@@ -108,6 +136,15 @@ def words(value: str) -> str:
 def allowed(value: AuthorizedRepresentativeV1) -> list[str]:
     """What a Medicaid representative may do (42 CFR 435.923(b))."""
     return [text for name, text in MAY.items() if getattr(value, name)]
+
+
+def described(said: dict[str, Any], question: Literal["ethnicity", "race"]) -> list[str]:
+    """What they said, in words, and then in their own if they gave any. Empty when they were not
+    asked, didn't answer or chose not to say."""
+    listed = ETHNICITY if question == "ethnicity" else RACE
+    given = [listed[value] for value in said.get(question) or [] if value != "declined"]
+    own = said.get(f"{question}_other")
+    return [*given, own] if own else given
 
 
 def refuse_production() -> None:
@@ -135,6 +172,7 @@ class MedicaidRecord:
     applications: list[tuple[uuid.UUID, list[uuid.UUID]]] = field(default_factory=list)
     homes: list[tuple[Residence, Address]] = field(default_factory=list)
     phones: list[PersonFact] = field(default_factory=list)
+    race_ethnicity: PersonFact | None = None
     deaths: list[PersonFact] = field(default_factory=list)
     # Whether it only goes on until its renewal is decided (42 CFR 435.930(b)).
     segments: list[tuple[EligibilitySegment, bool]] = field(default_factory=list)
@@ -201,6 +239,7 @@ class RecordReader:
         record.disclosed += [number, *names, born[0], *record.phones, *record.deaths]
         record.disclosed += [row for pair in record.homes for row in pair]
         record.disclosed += [segment for segment, _ in segments]
+        self._race_ethnicity(record, records, on)
         self._applications(record)
         self._relatives(record, records, on)
         self._coverage(record, records, on)
@@ -256,6 +295,20 @@ class RecordReader:
         return EvidenceRepository(self.session, PersonFact).as_of(
             on, where=(PersonFact.person_id.in_(records),), fact_type_code=code
         )
+
+    def _race_ethnicity(self, record: MedicaidRecord, records: set[uuid.UUID], on: date) -> None:
+        """The latest answer in force that Medicaid asked for. One only SNAP asked for, or that
+        doesn't say who did, isn't sent (7 CFR 272.1(c)(1))."""
+        found = self._facts(records, "race_ethnicity", on)
+        asked = [r for r in found if "medicaid" in (current_attributes(r).get("asked_by") or [])]
+        if not asked:
+            if found:
+                record.left_out["not_asked_by_medicaid"] += 1
+            return
+        record.race_ethnicity = max(
+            asked, key=lambda r: (r.valid_period.lower or date.min, r.recorded_period.lower, r.id)
+        )
+        record.disclosed.append(record.race_ethnicity)
 
     # -- the people around them ------------------------------------------------------------
 
