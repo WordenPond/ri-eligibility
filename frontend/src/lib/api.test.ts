@@ -17,13 +17,13 @@ afterEach(() => {
 });
 
 describe('apiGet', () => {
-  it('calls the /api base path with JSON accept header and cookies, returning the body', async () => {
+  it('calls the /api base path with JSON accept header and no cookies, returning the body', async () => {
     const fetchMock = stubFetch({ ok: true, status: 200, body: { status: 'ok' } });
     await expect(getHealth()).resolves.toEqual({ status: 'ok' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/healthz');
-    expect(init.credentials).toBe('include');
+    expect(init.credentials).toBe('omit');
     expect(init.headers).toEqual({ Accept: 'application/json' });
   });
 

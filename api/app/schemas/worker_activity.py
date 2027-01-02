@@ -32,14 +32,21 @@ class WorkerOut(_Out):
 
 
 QueueName = Literal[
-    "to_decide", "notices", "changes", "renewals", "restorations", "reminders", "unfinished"
+    "to_decide",
+    "notices",
+    "changes",
+    "renewals",
+    "restorations",
+    "reminders",
+    "hearings",
+    "unfinished",
 ]
 
 
 class QueueOut(_Out):
     """A queue of the task page (task-queues.md), statewide: nothing is assigned to a worker.
     ``oldest``: the day its first item sorts by (filed, decided, changed, due, decided owing a
-    month, or saved)."""
+    month, hearing asked for, or saved)."""
 
     queue: QueueName
     count: int

@@ -1,12 +1,13 @@
 # Task queues
 
-Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in seven
+Part of #48. One page, `/tasks` ("Work waiting"), shows what is waiting on a worker in eight
 queues, the longest waiting first. Code: `app/services/task_queues.py`, `app/routes/tasks.py`,
 `frontend/src/pages/TasksPage.tsx`.
 
 Nothing is stored for the queues. There is no task table and no "waiting" flag. Each queue is
 worked out from the applications, determinations, notices given and evidence on record, every time
-it is read, so it can't disagree with them. Nothing is assigned to anyone yet.
+it is read, so it can't disagree with them. A stored index that will let a page read only its own
+rows is being built beside it ([work-queue.md](work-queue.md), ADR 0013). Nothing is assigned to anyone yet.
 
 ## The API
 
@@ -61,7 +62,8 @@ is still the worker's, made on the application's pages.
 ### Renewals due (`renewals`)
 
 Open cases ([case.md](case.md), ADR 0008) whose `renewal_due_date` falls within their own
-program's renewal-notice lead time, the soonest due first, read from `CaseService.due_for_renewal`:
+program's renewal-notice lead time, the soonest due first, read from `CaseService.due_for_renewal`,
+without those that have nothing to renew any more ([case.md](case.md#what-is-still-to-be-renewed)):
 - **MSP** and **MAGI**: `msp.renewal_notice_days` and `magi.renewal.notice_days`.
 - **EAD and LTSS** share one case (`Program.NON_MAGI_MEDICAID`): the cutoff is queried once with
   EAD's figure (`abd.renewal_notice_days`, the same 30 days as LTSS's own `ltss.renewal_notice_days`
@@ -103,6 +105,24 @@ mid-certification reminder letter is sent (the 12th of the period; RICR 1.13.1(A
 letter is recorded as given in that month, the soonest due first, with the day it is sent on or
 about. The row links to the letter ([snap-recertification.md](snap-recertification.md#the-migrant-reminder-letter)).
 
+### Hearings (`hearings`)
+
+Fair hearings ([appeals.md](appeals.md), #47) that are not over yet, with what each waits for
+(`step`):
+- `redecide`: the hearing officer reversed or modified the decision, and the month they named has
+  not been approved or denied again since, for the person who asked (for SNAP, the household). The
+  row links to the application, with that month. These come first. No last day is shown for them:
+  the time limits for carrying out a hearing decision are not on record here.
+- `notice`: it is over, and all that is left is to give the household, or a representative who gets
+  a copy, the notice of how it ended. These come next.
+- `schedule`: no day is set for the hearing itself. An adjustment conference is not it.
+- `decide`: a day is set, and the hearing officer has not decided.
+
+The other two are sorted by the day to decide them by, with the delays the law excuses. A row says too when the
+notice of the day set, or of the decision, is still to give (`notice_due`), and by when if it has a last day
+(`notice_by`). A hearing
+officer reads this list too; the link to a hearing shows only for those who may open it.
+
 ### Unfinished applications (`unfinished`)
 
 Applications saved to finish later and not filed or thrown away yet (#42,
@@ -118,6 +138,7 @@ Every read records one disclosure per table:
 - applications, determinations and names, by the columns shown;
 - each changed record by `recorded_period` only, since the queue shows when it changed and nothing
   of what it says.
+- hearings by the columns shown, never the reason given;
 - each unfinished application by `form`, `application_date` and `saved_at`.
 
 No value is in any event.
@@ -130,7 +151,3 @@ for real volumes and for hosting (#10). NAC matches to resolve stay on the NAC p
 need `evidence:record`. Ex parte redetermination (deciding from evidence already on record, no
 new filing) links straight to the existing decide page; when that fails, its
 notice is the renewal form ([renewal.md](renewal.md)).
-
-There is no queue for hearings pending, though [appeals.md](appeals.md) (#47) built the
-mechanism: a worker opens a hearing record directly (`GET /v1/hearings?application_id=`), not from
-this page yet.

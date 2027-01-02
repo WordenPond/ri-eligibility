@@ -22,7 +22,7 @@ import {
   isSettled,
   matchesOf,
   stillToAsk,
-  NO_CHANGES,
+  asksChangedOn,
   questionsOf,
   refusedOfApplicant,
   UNKNOWN,
@@ -280,7 +280,7 @@ export function AnswerForm({
         value={draft.reported_on ?? ''}
         onChange={(value) => set('reported_on', value)}
       />
-      {(!NO_CHANGES.includes(request) || !record) && (
+      {asksChangedOn(request, record) && (
         <TextField
           id="changed_on"
           type="date"

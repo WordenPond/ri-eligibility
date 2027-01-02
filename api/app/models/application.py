@@ -10,7 +10,7 @@ import uuid
 from datetime import date
 from enum import StrEnum
 
-from sqlalchemy import Date, ForeignKey, SmallInteger, String, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Index, SmallInteger, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -51,6 +51,8 @@ class Application(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         # application, keep two attempts from both being recorded (#127). Many rows may have no
         # key (NULLs are distinct in a unique index).
         UniqueConstraint("submission_key", name="uq_application_submission_key"),
+        # A page of one program's applications, by date (docs/architecture/load-test.md).
+        Index("ix_application_program_date", "program", text("application_date DESC"), "id"),
     )
 
     program: Mapped[Program] = mapped_column(str_enum(Program, 30))

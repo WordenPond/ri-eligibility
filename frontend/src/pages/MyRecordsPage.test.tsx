@@ -143,6 +143,8 @@ describe('my records', () => {
   it('says why a code did not connect anything', async () => {
     const replies = [
       () => respond(404, { detail: 'code_not_usable' }),
+      // Longer than any code: refused by its shape, and just as unusable.
+      () => respond(422, { detail: [{ type: 'string_too_long', loc: ['body', 'code'] }] }),
       () => respond(429, { detail: 'too_many_tries' }),
       () => respond(500, {}),
       () => respond(201, THEM),
@@ -151,6 +153,7 @@ describe('my records', () => {
     await screen.findByText(/^Your sign-in is not connected/);
     await userEvent.type(field(), 'WRONG');
     for (const said of [
+      /^That code can’t be used\. It may have a typo/,
       /^That code can’t be used\. It may have a typo/,
       /^Too many codes were tried today/,
       /^Something went wrong and nothing changed/,

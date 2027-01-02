@@ -160,6 +160,18 @@ describe('deciding a Medicare Savings Program application', () => {
     expect(posts()[0]?.body).toEqual({ month: '2027-11-01', received_on: '2028-01-20' });
   });
 
+  it('says why a renewal form received after today was refused', async () => {
+    stub({ post: () => respond(422, { detail: [{ type: 'invalid_date' }] }) });
+    renderApp(`${PATH}?month=2027-11-01`);
+    await shown('Rosa Prueba (applicant)');
+    await userEvent.type(
+      screen.getByLabelText('Renewal form received on (optional)'),
+      '2999-01-20',
+    );
+    await decide();
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be after today');
+  });
+
   it('ignores a month from the URL the dropdown does not offer', async () => {
     const { posts } = stub({ post: () => respond(201, { ...DECIDED, granted: [] }) });
     renderApp(`${PATH}?month=2099-01-01`);
